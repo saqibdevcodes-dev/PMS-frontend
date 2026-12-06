@@ -42,6 +42,7 @@ import {
 import type { Page } from '../../lib/types';
 import Profile from '../admin/Profile';
 import { BrandLogo } from '../../components/BrandLogo';
+import { ProjectLogo } from '../../components/ProjectLogo';
 import { LanguageSelector } from '../../components/LanguageSelector';
 import { ImageUpload, RecordImage } from '../../components/ImageUpload';
 import { queryClient } from '../../lib/query';
@@ -661,7 +662,10 @@ function Payments({ bookingId }: { bookingId?: string }) {
         >
           <div className="modal-body printable-receipt">
             <div className="receipt-brand">
-              <ShieldCheck size={28} />
+              <ProjectLogo
+                logoId={receipt.booking.unit.project.logoId ?? null}
+                name={receipt.booking.unit.project.name}
+              />
               <div>
                 <h2>{receipt.booking.unit.project.name}</h2>
                 <p>{receipt.receipt.reference}</p>

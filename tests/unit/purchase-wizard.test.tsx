@@ -12,98 +12,114 @@ afterEach(() => {
   useAuth.getState().clear();
 });
 
-it.each(['empty state', 'dropdown'])(
-  'opens the full Add property form from the inventory %s',
-  async (entry) => {
-    const projectId = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
-    usePreferences.getState().setProject(projectId, 'Test project');
-    useAuth.getState().setUser({ permissions: ['inventory.read', 'finance.read'] } as User);
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(
-        async () =>
-          new Response(
-            JSON.stringify({
-              success: true,
-              data: { items: [], pagination: { page: 1, limit: 100, total: 0, totalPages: 1 } },
-            }),
-          ),
-      ),
-    );
-    render(
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
-        <PropertyPurchaseWizard onClose={() => {}} />
-      </QueryClientProvider>,
-    );
-    fireEvent.click(screen.getByText('Select from Project Inventory'));
-    await screen.findByText('No properties are available for purchase in this project.');
-    if (entry === 'dropdown') {
-      fireEvent.click(screen.getByRole('combobox', { name: 'Choose Property from Inventory' }));
-      fireEvent.click(screen.getAllByRole('button', { name: 'Add New Property' }).at(-1)!);
-    } else {
-      fireEvent.click(screen.getByRole('button', { name: 'Add New Property' }));
-    }
-    for (const label of [
-      'Property number',
-      'Property area',
-      'Property price',
-      'Phase',
-      'Block',
-      'Sector',
-      'Tower',
-      'Floor',
-    ]) {
-      expect(screen.getByLabelText(new RegExp(label))).toBeDefined();
-    }
-    expect(screen.getByText('Property photos')).toBeDefined();
-    expect(screen.getByText('Property features')).toBeDefined();
-    expect(screen.getByRole('combobox', { name: 'Choose a feature' })).toBeDefined();
-    fireEvent.click(screen.getByRole('combobox', { name: /Property type/ }));
-    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'Residential plot',
-      'Commercial plot',
-      'Apartment',
-      'Shop',
-      'Office',
-      'Other',
-    ]);
-    fireEvent.click(screen.getByRole('option', { name: 'Other' }));
-    expect(screen.getByLabelText('Other property type')).toBeDefined();
-    fireEvent.click(screen.getByRole('combobox', { name: 'Area unit' }));
-    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'Marla',
-      'Kanal',
-      'Sq ft',
-      'Sq yd',
-      'Sq m',
-      'Acre',
-      'Hectare',
-    ]);
-    fireEvent.click(screen.getByRole('option', { name: 'Marla' }));
-    for (const [label, value] of [
-      ['Property number', 'LC-42'],
-      ['Other property type', 'Warehouse'],
-      ['Property area', '5'],
-      ['Property price', '650000'],
-      ['Phase', 'Phase 2'],
-      ['Block', 'C'],
-      ['Sector', 'East'],
-      ['Tower', 'One'],
-      ['Floor', 'Ground'],
-    ]) {
-      fireEvent.change(screen.getByLabelText(new RegExp(label!)), { target: { value } });
-    }
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to purchase details' }));
-    expect(await screen.findByDisplayValue('LC-42')).toBeDefined();
-    expect(screen.getByDisplayValue('Phase 2, C, East, One, Ground')).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByDisplayValue('Warehouse')).toBeDefined();
-    expect(screen.getByDisplayValue('LC-42')).toBeDefined();
-    expect(screen.getByRole('combobox', { name: 'Area unit' }).textContent).toContain('Marla');
-  },
-);
+it('starts with the project seller, creates only a new property and saves through two steps', async () => {
+  const projectId = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+  const sellerId = 'dddddddd-dddd-4ddd-dddd-dddddddddddd';
+  usePreferences.getState().setProject(projectId, 'Test project');
+  useAuth
+    .getState()
+    .setUser({ permissions: ['inventory.read', 'finance.read', 'projects.read'] } as User);
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+    const data =
+      init?.method === 'POST'
+        ? { id: 'new-purchase' }
+        : url.endsWith('/projects/' + projectId)
+          ? { defaultSellerId: sellerId, location: 'Multan' }
+          : url.includes('/plot-capacity')
+            ? { configured: false }
+            : {
+                items: [
+                  {
+                    id: sellerId,
+                    name: 'Project landowner',
+                    phone: '03001234567',
+                    category: 'SELLER',
+                  },
+                ],
+                pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
+              };
+    return new Response(JSON.stringify({ success: true, data }));
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <PropertyPurchaseWizard onClose={() => {}} />
+    </QueryClientProvider>,
+  );
+  const seller = await screen.findByRole('combobox', { name: 'Seller / Landowner' });
+  await waitFor(() => expect((seller as HTMLSelectElement).value).toBe(sellerId));
+  const propertyNumber = screen.getByLabelText(/Property number/);
+  expect(
+    seller.compareDocumentPosition(propertyNumber) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(screen.queryByText('Select from Project Inventory')).toBeNull();
+  expect(screen.queryByRole('combobox', { name: 'Choose Property from Inventory' })).toBeNull();
+  expect(document.querySelectorAll('.pw-step-item').length).toBe(2);
+  for (const label of [
+    'Property area',
+    'Property price',
+    'Phase',
+    'Block',
+    'Sector',
+    'Tower',
+    'Floor',
+  ])
+    expect(screen.getByLabelText(new RegExp(label))).toBeDefined();
+  fireEvent.click(screen.getByRole('combobox', { name: /Property type/ }));
+  fireEvent.click(screen.getByRole('option', { name: 'Residential plot' }));
+  fireEvent.click(screen.getByRole('combobox', { name: 'Area unit' }));
+  fireEvent.click(screen.getByRole('option', { name: 'Marla' }));
+  for (const [label, value] of [
+    ['Property number', 'LC-42'],
+    ['Property area', '5'],
+    ['Property price', '650000'],
+  ])
+    fireEvent.change(screen.getByLabelText(new RegExp(label!)), { target: { value } });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm property details' }));
+  await waitFor(() =>
+    expect((screen.getByLabelText('Property Title / Description') as HTMLInputElement).value).toBe(
+      'LC-42',
+    ),
+  );
+  fireEvent.change(screen.getByLabelText('Agreement / File Reference'), {
+    target: { value: 'AGR-42' },
+  });
+  fireEvent.change(screen.getByLabelText(/Agreed Purchase Price/), { target: { value: '500000' } });
+  const next = screen.getByRole('button', { name: 'Continue to Next Step' });
+  await waitFor(() => expect((next as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByRole('button', { name: '+ Add New Seller' }));
+  expect((next as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Cancel' })[0]!);
+  await waitFor(() => expect((next as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(next);
+  expect(screen.getByRole('button', { name: 'Save Draft Acquisition' })).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect((screen.getByLabelText(/Property number/) as HTMLInputElement).value).toBe('LC-42');
+  fireEvent.change(screen.getByLabelText(/Property area/), { target: { value: '6' } });
+  await waitFor(() =>
+    expect(
+      (screen.getByRole('button', { name: 'Continue to Next Step' }) as HTMLButtonElement).disabled,
+    ).toBe(true),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm property details' }));
+  await waitFor(() =>
+    expect(
+      (screen.getByRole('button', { name: 'Continue to Next Step' }) as HTMLButtonElement).disabled,
+    ).toBe(false),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Continue to Next Step' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save Draft Acquisition' }));
+  await waitFor(() => {
+    const saved = fetcher.mock.calls.find(([, init]) => init?.method === 'POST');
+    expect(JSON.parse(String(saved?.[1]?.body))).toMatchObject({
+      vendorId: sellerId,
+      unitId: null,
+      unit: { number: 'LC-42', size: '6' },
+    });
+  });
+});
 
 it('loads saved draft expenses from the server before opening the edit form', async () => {
   const projectId = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
@@ -150,13 +166,15 @@ it('loads saved draft expenses from the server before opening the edit form', as
       expect.any(Object),
     ),
   );
-  const expensesStep = await screen.findByRole('button', { name: /3\. Expenses & Finish/ });
+  const expensesStep = await screen.findByRole('button', { name: /2\. Expenses & finish/ });
   fireEvent.click(expensesStep);
   expect(screen.getByDisplayValue('Roof repairs')).toBeDefined();
+  expect((screen.getByDisplayValue('Roof repairs') as HTMLInputElement).disabled).toBe(true);
+  expect((screen.getByLabelText('Amount') as HTMLInputElement).disabled).toBe(true);
   expect(screen.getByDisplayValue('Saved draft')).toBeDefined();
 });
 
-it('edits posted expenses in the three-step form without changing locked purchase details', async () => {
+it('edits posted expenses in the two-step form without changing locked purchase details', async () => {
   const projectId = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
   const purchaseId = 'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb';
   const unitId = 'cccccccc-cccc-4ccc-cccc-cccccccccccc';
@@ -200,8 +218,7 @@ it('edits posted expenses in the three-step form without changing locked purchas
       <PropertyPurchaseWizard record={{ id: purchaseId }} onClose={() => {}} />
     </QueryClientProvider>,
   );
-  const expenseStep = await screen.findByRole('button', { name: /3\. Expenses & Finish/ });
-  fireEvent.click(screen.getByRole('button', { name: 'Continue to Next Step' }));
+  const expenseStep = await screen.findByRole('button', { name: /2\. Expenses & finish/ });
   expect((screen.getByLabelText(/Agreed Purchase Price/) as HTMLInputElement).disabled).toBe(true);
   fireEvent.click(expenseStep);
   expect(screen.getByDisplayValue('Roof repairs')).toBeDefined();
@@ -218,77 +235,4 @@ it('edits posted expenses in the three-step form without changing locked purchas
     ]);
     expect(payload.expectedUpdatedAt).toBe(purchase.updatedAt);
   });
-});
-
-it('shows property status at the end of each choice and keeps unavailable units disabled', async () => {
-  const projectId = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
-  usePreferences.getState().setProject(projectId, 'Test project');
-  useAuth.getState().setUser({ permissions: ['inventory.read'] } as User);
-  const units = [
-    {
-      id: '11111111-1111-4111-8111-111111111111',
-      number: 'Plot 1',
-      type: 'RESIDENTIAL_PLOT',
-      status: 'AVAILABLE',
-      size: 5,
-      measurementUnit: 'MARLA',
-    },
-    {
-      id: '22222222-2222-4222-8222-222222222222',
-      number: 'Plot 2',
-      type: 'RESIDENTIAL_PLOT',
-      status: 'SOLD',
-      size: 5,
-      measurementUnit: 'MARLA',
-    },
-    {
-      id: '33333333-3333-4333-8333-333333333333',
-      number: 'Plot 3',
-      type: 'RESIDENTIAL_PLOT',
-      status: 'AVAILABLE',
-      size: 5,
-      measurementUnit: 'MARLA',
-    },
-  ];
-  const purchases = [
-    {
-      id: '44444444-4444-4444-8444-444444444444',
-      unitId: units[2]!.id,
-      status: 'POSTED',
-      reference: 'PUR-00000001',
-    },
-  ];
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) => {
-      const items = url.includes('/property-purchases?')
-        ? purchases
-        : url.includes('/units?')
-          ? units
-          : [];
-      return new Response(
-        JSON.stringify({
-          success: true,
-          data: { items, pagination: { page: 1, limit: 100, total: items.length, totalPages: 1 } },
-        }),
-      );
-    }),
-  );
-  render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
-      <PropertyPurchaseWizard onClose={() => {}} />
-    </QueryClientProvider>,
-  );
-  fireEvent.click(screen.getByText('Select from Project Inventory'));
-  fireEvent.click(screen.getByRole('combobox', { name: 'Choose Property from Inventory' }));
-  const available = await screen.findByRole('option', { name: /Plot 1/ });
-  const sold = screen.getByRole('option', { name: /Plot 2/ });
-  const purchased = screen.getByRole('option', { name: /Plot 3/ });
-  expect((available as HTMLButtonElement).disabled).toBe(false);
-  expect((sold as HTMLButtonElement).disabled).toBe(true);
-  expect((purchased as HTMLButtonElement).disabled).toBe(true);
-  expect(sold.textContent).toContain('Sold');
-  expect(purchased.textContent).toContain('Already purchased');
 });

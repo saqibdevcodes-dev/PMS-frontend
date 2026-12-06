@@ -6,18 +6,18 @@ import { usePreferences } from '../../src/stores/preferences';
 
 afterEach(cleanup);
 
-it('prints the linked company, official code and matching QR destination', () => {
+it('prints the linked project, official code and matching QR destination', () => {
   usePreferences.getState().setLanguage('en');
   const customer = {
     id: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',
     reference: 'CUS-00000123',
     name: 'Abdullah',
-    project: { name: 'Garden Homes', company: { name: 'Acme Estates' } },
+    project: { name: 'Garden Homes' },
     owners: [{ validTo: null, booking: { status: 'CONFIRMED' } }],
   };
   const url = verificationLink('https://example.test', { customer: customer.reference });
   render(<CustomerPassCard customer={customer} verificationUrl={url} />);
-  expect(screen.getByText('Acme Estates')).toBeDefined();
+  expect(screen.getAllByText('Garden Homes').length).toBeGreaterThan(0);
   expect(screen.getByText('Project: Garden Homes')).toBeDefined();
   expect(screen.getByText('CUS-00000123')).toBeDefined();
   expect(screen.getByText('Authorized Property Owner')).toBeDefined();
@@ -29,11 +29,11 @@ it('does not call a draft booking or former owner a verified property owner', ()
     id: 'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb',
     reference: 'CUS-00000124',
     name: 'New customer',
-    project: { name: 'Legacy Project', company: null },
+    project: { name: 'Legacy Project' },
     owners: [{ validTo: null, booking: { status: 'DRAFT' } }],
   };
   expect(customerPassIdentity(customer)).toMatchObject({
-    companyName: 'Legacy Project',
+    projectName: 'Legacy Project',
     ownsProperty: false,
   });
   render(<CustomerPassCard customer={customer} verificationUrl="" />);

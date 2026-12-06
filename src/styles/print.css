@@ -1,4 +1,9 @@
 /* Printed documents have their own paper palette, independent of saved preferences. */
+.project-print-header { display: none; }
+@media print {
+  .project-print-header { display: flex; align-items: center; gap: 20px; margin-bottom: 20px; }
+  .project-print-header .project-logo { width: 140px; max-height: 65px; }
+}
 .print-signatures {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));

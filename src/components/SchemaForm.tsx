@@ -30,6 +30,7 @@ import { verificationErrors } from '../lib/ownership';
 import { formatPhone, isValidPhone } from '../lib/phone';
 import { OwnershipGuide } from './OwnershipVerification';
 import { PlotCapacityNotice } from './PlotCapacityNotice';
+import { ProjectSellerField } from './ProjectSellerField';
 const Guidance = createContext({ path: '', uploading: (_key: string, _busy: boolean) => {} });
 function messageAt(errors: FieldErrors, path: string) {
   let current: unknown = errors;
@@ -105,8 +106,18 @@ export function SchemaField({
     form.watch('portalAccessEnabled') !== false;
   const error = messageAt(form.formState.errors, name);
   const id = 'field-' + name;
+  if (fieldKey === 'seller' && /^\/projects(?:\/\{projectId\})?$/.test(guidance.path))
+    return (
+      <div className="form-field" style={{ gridColumn: '1 / -1' }}>
+        <ProjectSellerField name={name} disabled={disabled} />
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    );
   if (
-    (fieldKey === 'companyId' && guidance.path === '/projects') ||
     fieldKey === 'receivingAccountId' ||
     fieldKey === 'featureImages' ||
     (fieldKey === 'charges' && propertyForm) ||
@@ -232,9 +243,7 @@ export function SchemaField({
               onChange={field.onChange}
               purpose={
                 fieldKey === 'logoId'
-                  ? guidance.path.startsWith('/companies')
-                    ? 'COMPANY_LOGO'
-                    : 'PROJECT_LOGO'
+                  ? 'PROJECT_LOGO'
                   : fieldKey === 'proofImageId'
                     ? 'PAYMENT'
                     : imagePurpose(guidance.path)
@@ -328,6 +337,7 @@ export function SchemaField({
                 {fieldLabel}
                 {required ? ' *' : ''}
               </legend>
+              {hint && <p className="muted">{t(hint[1])}</p>}
               {items.map((_, index) => (
                 <div className="array-item" key={index}>
                   <div className="array-fields">
@@ -466,12 +476,22 @@ export function SchemaField({
                 onBlur={field.onBlur}
                 type="tel"
                 inputMode="tel"
-                maxLength={15}
+                maxLength={
+                  /^\/projects(?:\/\{projectId\})?$/.test(guidance.path)
+                    ? (schema.maxLength ?? 30)
+                    : 15
+                }
                 value={String(field.value ?? '')}
                 placeholder="0300-1234567"
                 disabled={disabled}
                 aria-invalid={!!error}
-                onChange={(event) => field.onChange(formatPhone(event.target.value))}
+                onChange={(event) =>
+                  field.onChange(
+                    /^\/projects(?:\/\{projectId\})?$/.test(guidance.path)
+                      ? event.target.value
+                      : formatPhone(event.target.value),
+                  )
+                }
                 style={{ fontFamily: 'monospace', letterSpacing: '0.04em' }}
               />
             );
@@ -627,6 +647,7 @@ export function SchemaForm({
   schema,
   initial,
   onSubmit,
+  onChange,
   busy,
   error,
   entityId,
@@ -639,6 +660,7 @@ export function SchemaForm({
   operationPath?: string;
   initial?: Row;
   onSubmit: (values: Row) => void;
+  onChange?: () => void;
   busy?: boolean;
   error?: unknown;
   entityId?: string;
@@ -677,10 +699,21 @@ export function SchemaForm({
   const uploading = Object.values(uploads).some(Boolean);
   const [attemptError, setAttemptError] = useState<unknown>();
   const resolver = zodResolver(
-    z.preprocess((value) => normalize(formSchema, value), validator(formSchema)) as z.ZodType<
-      Row,
-      Row
-    >,
+    z.preprocess((value) => {
+      if (operationPath === '/projects/{projectId}' && value && typeof value === 'object')
+        value = Object.fromEntries(
+          Object.entries(value).map(([key, entry]) => [
+            key,
+            typeof entry === 'string' ? entry.trim() : entry,
+          ]),
+        );
+      const normalized = normalize(formSchema, value) as Row;
+      if (operationPath === '/projects/{projectId}' && value && typeof value === 'object') {
+        for (const key of ['address', 'phone', 'email'])
+          if (formSchema.properties?.[key] && (value as Row)[key] === '') normalized[key] = '';
+      }
+      return normalized;
+    }, validator(formSchema)) as z.ZodType<Row, Row>,
   );
   const form = useForm<Row>({
     resolver,
@@ -689,6 +722,9 @@ export function SchemaForm({
       ...(operationPath === '/projects' ? { plotAreaUnit: 'marla' } : {}),
       ...(customerForm ? { portalAccessEnabled: true } : {}),
       ...initial,
+      ...(formSchema.properties?.seller && initial?.defaultSellerId
+        ? { seller: { id: initial.defaultSellerId } }
+        : {}),
       ...(schema.properties?.photoIds
         ? {
             photoIds: Array.isArray(initial?.photoIds)
@@ -700,6 +736,11 @@ export function SchemaForm({
         : {}),
     },
   });
+  useEffect(() => {
+    if (!onChange) return;
+    const subscription = form.watch(() => onChange());
+    return () => subscription.unsubscribe();
+  }, [form, onChange]);
   useEffect(() => {
     for (const detail of validationDetails(error))
       if (detail.path.length) form.setError(detail.path.join('.'), { message: detail.message });
@@ -807,7 +848,13 @@ export function SchemaForm({
                   key={key}
                   name={key}
                   schema={field}
-                  required={formSchema.required?.includes(key)}
+                  required={
+                    formSchema.required?.includes(key) &&
+                    !(
+                      operationPath === '/projects/{projectId}' &&
+                      ['address', 'phone', 'email'].includes(key)
+                    )
+                  }
                   entityId={entityId}
                   disabled={busy || locked || uploading}
                 />

@@ -17,7 +17,6 @@ type PublicVerification = {
   name?: string;
   status?: string;
   projectName?: string;
-  companyName?: string;
   propertyNumber?: string;
   propertyType?: string;
   verifiedAt?: string;
@@ -49,7 +48,6 @@ export default function VerificationPage() {
   const result = query.data;
   const fields: [string, string | undefined][] = [
     ['Registration code', result?.reference || result?.customerCode || result?.employeeCode],
-    ['Company', result?.companyName],
     ['Project', result?.projectName],
     ['Property', result?.propertyNumber],
     ['Property type', result?.propertyType ? humanize(result.propertyType) : undefined],
@@ -60,8 +58,8 @@ export default function VerificationPage() {
     <div className="portal-auth-layout">
       <div className="portal-auth-card" style={{ maxWidth: 640 }}>
         <header className="portal-auth-header">
-          {kind === 'customer' && result?.valid && result.companyName ? (
-            <strong className="verification-company-name">{result.companyName}</strong>
+          {kind === 'customer' && result?.valid && result.projectName ? (
+            <strong className="verification-project-name">{result.projectName}</strong>
           ) : (
             <BrandLogo variant="full" className="portal-auth-logo" />
           )}

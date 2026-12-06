@@ -813,3 +813,7 @@
     font-weight: bold;
   }
 }
+.employee-id-card .project-logo {
+  width: 120px;
+  height: 48px;
+}

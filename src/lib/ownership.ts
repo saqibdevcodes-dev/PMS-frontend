@@ -26,7 +26,7 @@ export const ownershipHelp: Record<string, [string, string]> = {
   ],
   documentsReference: [
     'Enter file numbers or references from Documents',
-    'Keep the supporting documents in the case file. Include additional documents for an attorney, company, inheritance or gift, where applicable.',
+    'Keep the supporting documents in the case file. Include additional documents for an attorney, corporate owner, inheritance or gift, where applicable.',
   ],
   identityVerified: [
     '',

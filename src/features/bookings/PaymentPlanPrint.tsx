@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Printer } from 'lucide-react';
 import { toast } from 'sonner';
 import { Money } from '../../components/Money';
-import { ProjectLogo } from '../../components/ProjectLogo';
+import { ProjectLogo, useProjectBranding } from '../../components/ProjectLogo';
 import { SignatureFooter } from '../../components/SignatureFooter';
 import { Button, Modal, ErrorState } from '../../components/ui';
 import { api } from '../../lib/api';
@@ -32,7 +32,9 @@ export function PaymentPlanPrint({
   onClose: () => void;
 }) {
   useLocale();
-  const { projectId, projectName } = usePreferences();
+  const { projectId, projectName: savedProjectName } = usePreferences();
+  const branding = useProjectBranding(projectId);
+  const projectName = branding.data?.name ?? savedProjectName;
   const [receiptId, setReceiptId] = useState<string | null>(null);
   const receipts = useQuery({
     queryKey: ['installment-receipts', projectId, installment?.id],

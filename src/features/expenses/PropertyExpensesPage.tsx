@@ -47,6 +47,14 @@ function itemTotal(record: Row) {
   );
 }
 
+function canAddExpenses(record: Row) {
+  return (
+    can('finance.post') &&
+    ['DRAFT', 'POSTED'].includes(String(record.status)) &&
+    row(record.unit).status !== 'SOLD'
+  );
+}
+
 export default function PropertyExpensesPage() {
   useLocale();
   const projectId = usePreferences((state) => state.projectId);
@@ -84,7 +92,7 @@ export default function PropertyExpensesPage() {
       <PageHeading
         eyebrow="Property Lifecycle"
         title="Property expenses"
-        description="Select a sale property, add itemized costs, and keep them in draft until the investment is finalized."
+        description="Add new expenses to draft or finalized properties until they are sold. Saved expenses stay locked."
         actions={
           <>
             <Button
@@ -103,7 +111,9 @@ export default function PropertyExpensesPage() {
       />
       <div className="document-notice">
         <Lock size={18} />
-        <span>{t('Only draft properties can receive new expenses.')}</span>
+        <span>
+          {t('Draft and finalized properties can receive new expenses until they are sold.')}
+        </span>
       </div>
       <section className="panel">
         <div className="table-toolbar">
@@ -123,7 +133,7 @@ export default function PropertyExpensesPage() {
               onChange={(value) => setView(value as 'ALL' | 'DRAFT' | 'FINAL')}
               options={[
                 { value: 'ALL', label: t('All statuses') },
-                { value: 'DRAFT', label: t('Editable expense drafts') },
+                { value: 'DRAFT', label: t('Draft') },
                 { value: 'FINAL', label: t('Finalized properties') },
               ]}
             />
@@ -140,7 +150,7 @@ export default function PropertyExpensesPage() {
               seller: 'Seller',
               saleStatus: 'Sale status',
               expenseItems: 'Expense items',
-              expenseTotal: 'Draft expenses',
+              expenseTotal: 'Expenses',
               status: 'Status',
               actions: 'Actions',
             }}
@@ -174,8 +184,8 @@ export default function PropertyExpensesPage() {
               return undefined;
             }}
             actions={(record) => {
-              const editable = record.status === 'DRAFT' && can('finance.post');
-              const count = expenseItems(record).length;
+              const editable = canAddExpenses(record);
+
               return (
                 <Button
                   size="small"
@@ -183,13 +193,7 @@ export default function PropertyExpensesPage() {
                   onClick={() => setSelected(record)}
                 >
                   {editable ? <Plus size={14} /> : <Eye size={14} />}
-                  {t(
-                    editable
-                      ? count
-                        ? 'Edit expense draft'
-                        : 'Add expenses'
-                      : 'View finalized expenses',
-                  )}
+                  {t(editable ? 'Add expenses' : 'View finalized expenses')}
                 </Button>
               );
             }}
@@ -227,8 +231,9 @@ function ExpenseDraftDialog({
   onSaved: (record: Row) => void;
 }) {
   const projectId = usePreferences((state) => state.projectId);
-  const editable = record.status === 'DRAFT' && can('finance.post');
+  const editable = canAddExpenses(record);
   const initialItems = useMemo(() => expenseItems(record), [record]);
+  const savedIds = new Set(initialItems.map((item) => item.id));
   const [items, setItems] = useState(initialItems);
   const [notes, setNotes] = useState(String(record.notes ?? ''));
   const initialDraft = useMemo(
@@ -254,7 +259,11 @@ function ExpenseDraftDialog({
       });
       return api<Row>(`/projects/${projectId}/property-purchases/${record.id}/expenses`, {
         method: 'PATCH',
-        body: { expenseItems, notes: notes.trim() },
+        body: {
+          expenseItems,
+          notes: notes.trim(),
+          ...(record.updatedAt ? { expectedUpdatedAt: String(record.updatedAt) } : {}),
+        },
       });
     },
     onSuccess: onSaved,
@@ -272,7 +281,7 @@ function ExpenseDraftDialog({
     <Modal
       open
       wide
-      title={editable ? t('Property expense draft') : t('Finalized property expenses')}
+      title={t('Property expenses')}
       description={String(record.title ?? unit.number ?? '')}
       onOpenChange={(open) => !open && onClose()}
       beforeClose={async () => !save.isPending && (!dirty || (await confirmDiscard()))}
@@ -283,7 +292,7 @@ function ExpenseDraftDialog({
             <Lock size={18} />
             <span>
               {t(
-                'This property is finalized. Its expense cost basis is locked and cannot be changed.',
+                'These expenses are read-only. New expenses can be added only to unsold properties with expense permission.',
               )}
             </span>
           </div>
@@ -294,12 +303,15 @@ function ExpenseDraftDialog({
             <strong>{String(unit.number ?? record.title ?? '—')}</strong>
           </div>
           <div>
-            <span>{t('Expense draft total')}</span>
+            <span>{t('Expense total')}</span>
             <strong>
               <Money value={total} currency={currency} />
             </strong>
           </div>
         </div>
+        <p className="muted">
+          {t('Saved expenses cannot be edited or deleted. You can add new expenses.')}
+        </p>
         <div className="property-expense-lines">
           {items.length === 0 && (
             <p className="muted">{t('No itemized expenses have been added.')}</p>
@@ -311,7 +323,7 @@ function ExpenseDraftDialog({
                 <span>{t('Expense description')}</span>
                 <input
                   value={item.name}
-                  disabled={!editable}
+                  disabled={!editable || savedIds.has(item.id)}
                   onChange={(event) =>
                     setItems((current) =>
                       current.map((value) =>
@@ -325,7 +337,7 @@ function ExpenseDraftDialog({
                 <span>{t('Category')}</span>
                 <input
                   value={item.category}
-                  disabled={!editable}
+                  disabled={!editable || savedIds.has(item.id)}
                   onChange={(event) =>
                     setItems((current) =>
                       current.map((value) =>
@@ -340,7 +352,7 @@ function ExpenseDraftDialog({
                 <MoneyInput
                   value={item.amount}
                   min="0.01"
-                  disabled={!editable}
+                  disabled={!editable || savedIds.has(item.id)}
                   onValueChange={(amount) =>
                     setItems((current) =>
                       current.map((value) => (value.id === item.id ? { ...value, amount } : value)),
@@ -348,7 +360,7 @@ function ExpenseDraftDialog({
                   }
                 />
               </label>
-              {editable && (
+              {editable && !savedIds.has(item.id) && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -405,7 +417,7 @@ function ExpenseDraftDialog({
               onClick={() => save.mutate()}
             >
               <Save size={16} />
-              {t('Save expense draft')}
+              {t('Save expenses')}
             </Button>
           )}
         </div>

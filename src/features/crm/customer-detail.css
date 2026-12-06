@@ -194,8 +194,8 @@
   color: var(--muted);
 }
 
-.customer-id-card .id-card-header .pass-company-logo {
-  width: 42px;
+.customer-id-card .id-card-header .pass-project-logo {
+  width: 120px;
   height: 42px;
   object-fit: contain;
   border-radius: 6px;

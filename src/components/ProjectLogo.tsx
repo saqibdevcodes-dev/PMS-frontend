@@ -1,33 +1,55 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
-import { BrandLogo } from './BrandLogo';
 import { RecordImage } from './ImageUpload';
+import { t } from '../lib/i18n';
+
+export function useProjectBranding(projectId?: string, enabled = true) {
+  return useQuery({
+    queryKey: ['project-branding', projectId],
+    enabled: Boolean(projectId) && enabled,
+    queryFn: ({ signal }) =>
+      api<{ name: string; logoId: string | null }>(`/projects/${projectId}/branding`, { signal }),
+    staleTime: 60000,
+  });
+}
 
 // Use a supplied logo ID in customer views; staff may look up branding by project.
-export function ProjectLogo({
-  projectId,
-  logoId,
-  name,
-  className = '',
-  background = 'theme',
-}: {
+type ProjectLogoProps = {
   projectId?: string;
   logoId?: string | null;
   name?: string;
   className?: string;
   background?: 'theme' | 'light' | 'dark';
-}) {
-  const branding = useQuery({
-    queryKey: ['project-branding', projectId],
-    enabled: Boolean(projectId) && logoId === undefined,
-    queryFn: ({ signal }) =>
-      api<{ name: string; logoId: string | null }>(`/projects/${projectId}/branding`, { signal }),
-    staleTime: 60000,
-  });
-  const imageId = logoId === undefined ? branding.data?.logoId : logoId;
-  const projectName = name ?? branding.data?.name ?? '';
+};
+export function ProjectLogo(props: ProjectLogoProps) {
+  return props.logoId !== undefined ? (
+    <ProjectArtwork {...props} />
+  ) : (
+    <ProjectLogoLookup {...props} />
+  );
+}
+function ProjectLogoLookup(props: ProjectLogoProps) {
+  const branding = useProjectBranding(props.projectId);
   return (
-    <span className={'project-logo ' + className} aria-busy={branding.isFetching}>
+    <ProjectArtwork
+      {...props}
+      logoId={branding.data?.logoId ?? null}
+      name={branding.data?.name || props.name}
+      busy={branding.isFetching}
+    />
+  );
+}
+function ProjectArtwork({
+  projectId,
+  logoId,
+  name,
+  className = '',
+  busy = false,
+}: ProjectLogoProps & { busy?: boolean }) {
+  const imageId = logoId;
+  const projectName = name || t('Project');
+  return (
+    <span className={'project-logo ' + className} aria-busy={busy} data-project-id={projectId}>
       {imageId ? (
         <RecordImage
           id={imageId}
@@ -37,7 +59,7 @@ export function ProjectLogo({
           fallback={<span className="project-logo-name">{projectName}</span>}
         />
       ) : (
-        <BrandLogo background={background} />
+        <span className="project-logo-name">{projectName}</span>
       )}
     </span>
   );

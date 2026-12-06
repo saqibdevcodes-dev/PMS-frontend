@@ -3,7 +3,7 @@ import { errorMessage } from '../../lib/error-messages';
 import { t, useLocale } from '../../lib/i18n';
 import { useQuery } from '@tanstack/react-query';
 import { Printer } from 'lucide-react';
-import { ProjectLogo } from '../../components/ProjectLogo';
+import { ProjectLogo, useProjectBranding } from '../../components/ProjectLogo';
 import { SignatureFooter } from '../../components/SignatureFooter';
 import { toast } from 'sonner';
 import { api } from '../../lib/api';
@@ -14,7 +14,9 @@ import { print } from '../../platform/adapter';
 import { Modal, Button, Badge, ErrorState, Skeleton } from '../../components/ui';
 export function Receipt({ id, onClose }: { id: string; onClose: () => void }) {
   useLocale();
-  const { projectId, projectName } = usePreferences();
+  const { projectId, projectName: savedProjectName } = usePreferences();
+  const branding = useProjectBranding(projectId);
+  const projectName = branding.data?.name ?? savedProjectName;
   const receipt = useQuery({
     queryKey: ['receipt', projectId, id],
     queryFn: ({ signal }) => api<Row>(`/projects/${projectId}/receipts/${id}`, { signal }),

@@ -134,8 +134,6 @@ function bookingCell(key: string, record: Row, openBooking: () => void) {
 export default function ResourcePage({ slug }: { slug: string }) {
   const language = useLocale();
   const resource = resources.find((r) => r.slug === slug)!;
-  const companyId = usePreferences((s) => s.companyId);
-  const setCompany = usePreferences((s) => s.setCompany);
   const projectId = usePreferences((s) => s.projectId);
   const setProject = usePreferences((s) => s.setProject);
   const navigate = useNavigate();
@@ -163,13 +161,11 @@ export default function ResourcePage({ slug }: { slug: string }) {
   const page = Number(params.get('page') || 1);
   const requestedLimit = Number(params.get('limit') || 25);
   const limit = [10, 25, 50, 100].includes(requestedLimit) ? requestedLimit : 25;
-  const cardDirectory = ['companies', 'projects', 'inventory', 'customers'].includes(slug);
+  const cardDirectory = ['projects', 'inventory', 'customers'].includes(slug);
   const view = params.get('view') ?? (cardDirectory ? 'grid' : 'table');
   const queryValues = Object.fromEntries(
     [...params.entries()].filter(([key]) => queryParams.has(key)),
   );
-  if (slug === 'projects' && companyId && queryParams.has('companyId'))
-    queryValues.companyId = companyId;
   if (resource.report) queryValues.kind = resource.report;
   const paginated = queryParams.has('page');
   const query = useQuery({
@@ -243,7 +239,6 @@ export default function ResourcePage({ slug }: { slug: string }) {
     queryParams.has('search') &&
     [
       'projects',
-      'companies',
       'inventory',
       'customers',
       'bookings',
@@ -361,8 +356,6 @@ export default function ResourcePage({ slug }: { slug: string }) {
             variant="ghost"
             size="small"
             onClick={() => {
-              if (record.companyId && String(record.companyId) !== companyId)
-                setCompany(String(record.companyId), String(row(record.company).name ?? ''));
               setProject(
                 String(record.id),
                 String(record.name),
@@ -373,19 +366,6 @@ export default function ResourcePage({ slug }: { slug: string }) {
             }}
           >
             {t('Open workspace')}
-            <ArrowUpRight size={14} />
-          </Button>
-        )}
-        {slug === 'companies' && (
-          <Button
-            variant="ghost"
-            size="small"
-            onClick={() => {
-              setCompany(String(record.id), String(record.name));
-              navigate('/projects');
-            }}
-          >
-            {t('Open company')}
             <ArrowUpRight size={14} />
           </Button>
         )}
@@ -711,7 +691,7 @@ export default function ResourcePage({ slug }: { slug: string }) {
           <ResourceCardSkeletons />
         ) : view === 'grid' && cardDirectory && dataItems.length ? (
           <ResourceCardGrid
-            kind={slug as 'companies' | 'projects' | 'inventory' | 'customers'}
+            kind={slug as 'projects' | 'inventory' | 'customers'}
             records={dataItems}
             onOpen={(record) => {
               if (slug === 'customers' && record.id) {
@@ -848,7 +828,8 @@ export default function ResourcePage({ slug }: { slug: string }) {
         ((action.operation.method === 'post' &&
           action.operation.path.endsWith('/property-purchases')) ||
           (action.operation.method === 'patch' &&
-            action.operation.path.endsWith('/property-purchases/{id}'))) ? (
+            (action.operation.path.endsWith('/property-purchases/{id}') ||
+              action.operation.path.endsWith('/property-purchases/{id}/expenses')))) ? (
           <PropertyPurchaseWizard
             operation={action.operation}
             record={action.record}

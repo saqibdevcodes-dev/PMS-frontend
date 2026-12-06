@@ -45,19 +45,6 @@ export type Resource = {
 };
 export const resources: Resource[] = [
   {
-    slug: 'companies',
-    label: 'Companies',
-    singular: 'company',
-    api: 'companies',
-    icon: Landmark,
-    group: 'Workspace',
-    global: true,
-    views: true,
-    permission: 'projects.read',
-    description: 'Manage property companies, branding and their projects.',
-    columns: ['name', 'code', 'address', 'phone', 'active', 'createdAt'],
-  },
-  {
     slug: 'accounting-periods',
     label: 'Accounting periods',
     singular: 'accounting period',
@@ -259,7 +246,7 @@ export const resources: Resource[] = [
     icon: Landmark,
     group: 'Accounts & administration',
     permission: 'finance.read',
-    description: 'Manage company bank accounts and match statement entries.',
+    description: 'Manage project bank accounts and match statement entries.',
     columns: ['name', 'iban', 'accountId'],
   },
   {
@@ -438,10 +425,10 @@ export const specialNav = [
   },
   {
     slug: 'settings',
-    label: 'Project settings',
+    label: 'Settings',
     icon: Settings2,
     group: 'Administration',
-    permission: 'projects.update',
+    permission: 'projects.read',
   },
   { slug: 'notifications', label: 'Notifications', icon: Bell, group: 'Personal', permission: '' },
   {
@@ -454,7 +441,6 @@ export const specialNav = [
 ];
 // Keep the property-purchases resource for the lifecycle workflow, but omit its standalone page.
 export const primarySlugs = new Set([
-  'companies',
   'projects',
   'inventory',
   'customers',
@@ -523,17 +509,15 @@ export function actionsFor(resource: Resource, record?: Row) {
     .filter(
       (op) =>
         op.method !== 'get' &&
+        !(resource.slug === 'projects' && op.method === 'delete') &&
         !op.path.includes('/portal') &&
         (record
           ? resource.slug === 'projects'
             ? op.path === '/projects/{projectId}'
-            : resource.slug === 'companies'
-              ? op.path === '/companies/{companyId}'
               : op.path.startsWith(path + '/{id}')
           : op.path === path ||
             (op.path.startsWith(path + '/') &&
               !op.path.slice(path.length).includes('{id}') &&
-              !op.path.slice(path.length).includes('{companyId}') &&
               !op.path.slice(path.length).includes('{projectId}'))),
     )
     .filter(

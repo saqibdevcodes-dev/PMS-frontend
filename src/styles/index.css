@@ -705,7 +705,7 @@ code {
   background: var(--hover);
 }
 
-.company-select .project-switcher {
+.project-select .project-switcher {
   border-radius: 9px 9px 0 0;
 }
 
@@ -3400,7 +3400,7 @@ tr[data-selected='true'] {
 }
 
 .project-select,
-.company-select {
+.project-select {
   min-width: 0;
 }
 
@@ -7752,13 +7752,71 @@ html[lang='ur'] {
 }
 
 .project-logo-name {
+  line-height: 1.25;
+  overflow-wrap: anywhere;
   font-weight: 700;
   color: var(--text);
 }
 
-.project-settings-card {
+.project-settings-card,
+.project-details-card {
   padding: clamp(20px, 3vw, 32px);
   margin-top: 22px;
+}
+
+.settings-details-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-project-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-block: 20px;
+}
+
+.settings-project-details dt {
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+
+.settings-project-details dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.settings-notice {
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.settings-branding {
+  border-top: 1px solid var(--border);
+  margin-top: 24px;
+  padding: 24px 0 0;
+}
+
+.project-details-card .workspace-eyebrow,
+.project-settings-card .workspace-eyebrow,
+.settings-branding .project-branding-name {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .settings-project-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .project-details-card,
+  .project-settings-card {
+    min-width: 0;
+  }
 }
 
 .settings-rule-grid {

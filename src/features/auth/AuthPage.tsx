@@ -119,7 +119,7 @@ export default function AuthPage() {
                   id="email"
                   type="email"
                   autoComplete="username"
-                  placeholder={t('you@company.com')}
+                  placeholder={t('you@example.com')}
                   {...form.register('email')}
                 />
                 {form.formState.errors.email && (
@@ -194,7 +194,7 @@ export default function AuthPage() {
                   <label htmlFor="recovery-email">{t('Email address')}</label>
                   <input
                     id="recovery-email"
-                    placeholder={t('you@company.com')}
+                    placeholder={t('you@example.com')}
                     name="email"
                     type="email"
                     required

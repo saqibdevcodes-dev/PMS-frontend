@@ -1,0 +1,275 @@
+.allotment-form-page {
+  min-width: 0;
+}
+.allotment-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  margin-top: 20px;
+  padding-bottom: 16px;
+}
+.allotment-document {
+  width: 210mm;
+  color: #000;
+  font:
+    12pt/1 'Times New Roman',
+    Times,
+    serif;
+}
+.allotment-paper {
+  box-sizing: border-box;
+  position: relative;
+  width: 210mm;
+  min-height: 297mm;
+  padding: 120pt 72pt 72pt;
+  background: white;
+  margin-bottom: 18px;
+  box-shadow: 0 1px 6px #0002;
+  overflow-wrap: anywhere;
+}
+.allotment-paper p,
+.allotment-paper h1,
+.allotment-paper h2 {
+  margin: 0;
+  font: inherit;
+}
+.allotment-paper h1,
+.allotment-paper h2 {
+  text-align: center;
+  font-weight: bold;
+}
+.allotment-paper h1,
+.allotment-paper .allotment-red {
+  color: #e00;
+}
+.allotment-logo {
+  position: absolute;
+  top: 57pt;
+  left: 72pt;
+  width: 54pt;
+  height: 54pt;
+}
+.allotment-logo .project-logo,
+.allotment-logo .photo-frame {
+  width: 100%;
+  height: 100%;
+}
+.allotment-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.allotment-logo .project-logo-name {
+  font-size: 9pt;
+}
+.allotment-reference {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12pt;
+  margin-top: 12pt;
+}
+.allotment-paper label {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 3pt;
+  min-width: 0;
+}
+.allotment-entry {
+  display: block;
+  width: 100%;
+  flex: 1;
+  min-width: 0;
+  min-height: 12pt;
+  vertical-align: baseline;
+}
+.allotment-entry input,
+.allotment-entry textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0 2pt;
+  border: 0;
+  border-bottom: 0.5pt solid #92a8bd;
+  border-radius: 0;
+  background: #eaf4ff;
+  color: black;
+  font: inherit;
+  line-height: inherit;
+  box-shadow: none;
+}
+.allotment-entry textarea {
+  resize: none;
+  overflow: hidden;
+  min-height: 12pt;
+}
+.allotment-entry input {
+  min-height: 0;
+  height: 12pt;
+}
+.allotment-entry input:focus,
+.allotment-entry textarea:focus {
+  outline: 1px solid #1976b9;
+}
+.allotment-entry input::placeholder,
+.allotment-entry textarea::placeholder {
+  color: #526b83;
+  font-weight: normal;
+  font-size: 10pt;
+}
+.allotment-print-value {
+  display: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.allotment-repeated {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.allotment-addressee {
+  margin-top: 24pt;
+}
+.allotment-addressee > b {
+  display: block;
+}
+.allotment-addressee label > :first-child {
+  flex: 0 0 132pt;
+}
+.allotment-addressee label {
+  font-weight: bold;
+}
+.allotment-paper .allotment-subject {
+  margin: 12pt 0;
+}
+.allotment-intro {
+  text-align: justify;
+  text-indent: 36pt;
+}
+.allotment-paper .allotment-section-title {
+  margin-top: 12pt;
+}
+.allotment-paper table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font: inherit;
+}
+.allotment-document .allotment-paper table td,
+.allotment-document .allotment-paper table th {
+  font: inherit;
+  color: #000;
+  background: transparent;
+  border: 0.5pt solid black;
+  padding: 3pt 5.4pt;
+  text-align: left;
+  vertical-align: top;
+  font-weight: normal;
+}
+.allotment-document .allotment-paper table th {
+  font-weight: bold;
+}
+.allotment-paper thead {
+  background: transparent;
+  color: #000;
+}
+.allotment-details th,
+.allotment-details thead td:first-child {
+  width: 41%;
+}
+.allotment-payment {
+  padding-top: 144pt;
+}
+.allotment-paper .allotment-plan-intro {
+  text-align: center;
+  margin-top: 16pt;
+  line-height: 18pt;
+}
+.allotment-schedule td:first-child {
+  width: 29%;
+}
+.allotment-terms {
+  margin: 0;
+  padding-left: 30pt;
+  line-height: 18pt;
+  text-align: justify;
+  list-style: decimal;
+}
+.allotment-declaration {
+  text-align: justify;
+}
+.allotment-signing {
+  margin-top: 12pt;
+}
+.allotment-signing label {
+  max-width: 180pt;
+}
+.allotment-signature {
+  display: inline-block;
+  width: 108pt;
+  border-bottom: 0.5pt solid black;
+  min-height: 10pt;
+}
+.allotment-signing .allotment-signature {
+  width: 132pt;
+}
+.allotment-official label {
+  flex-wrap: wrap;
+}
+.allotment-official .allotment-entry {
+  flex-basis: 90pt;
+}
+.allotment-paper .allotment-seal {
+  margin: 12pt 0;
+}
+.allotment-contact th {
+  width: 33%;
+}
+.allotment-paper .allotment-footer {
+  text-align: center;
+  margin-top: 12pt;
+}
+@media print {
+  body.print-allotment-active * {
+    visibility: hidden !important;
+  }
+  body.print-allotment-active .allotment-document,
+  body.print-allotment-active .allotment-document * {
+    visibility: visible !important;
+  }
+  body.print-allotment-active .allotment-form-page > :not(.allotment-scroll) {
+    display: none !important;
+  }
+  body.print-allotment-active .allotment-form-page,
+  body.print-allotment-active .allotment-scroll {
+    position: static !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+  }
+  body.print-allotment-active .allotment-document {
+    position: absolute;
+    left: 0;
+    top: 0;
+    margin: 0;
+  }
+  body.print-allotment-active .allotment-paper {
+    margin: 0;
+    box-shadow: none;
+    break-after: page;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  body.print-allotment-active .allotment-paper:last-child {
+    break-after: auto;
+  }
+  body.print-allotment-active .allotment-entry input,
+  body.print-allotment-active .allotment-entry textarea {
+    display: none !important;
+  }
+  body.print-allotment-active .allotment-print-value {
+    display: inline;
+  }
+}

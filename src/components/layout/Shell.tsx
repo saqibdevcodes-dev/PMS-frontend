@@ -4,7 +4,6 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Building2,
-  Landmark,
   ChevronDown,
   ChevronsLeft,
   Menu,
@@ -49,7 +48,6 @@ export default function Shell() {
   const [mobile, setMobile] = useState(false);
   const sidebarCollapsed = preferences.collapsed && !mobile;
   const [search, setSearch] = useState(false);
-  const [companySearch, setCompanySearch] = useState('');
   const [projectSearch, setProjectSearch] = useState('');
   const [online, setOnline] = useState(navigator.onLine);
   const [quick, setQuick] = useState(false);
@@ -81,14 +79,8 @@ export default function Shell() {
       setMembersOpen(true);
     }
   }, [isMembersActive]);
-  const companies = useQuery({
-    queryKey: ['companies-picker', companySearch],
-    enabled: can('projects.read'),
-    queryFn: ({ signal }) =>
-      api<Page>('/companies' + queryString({ limit: 100, search: companySearch }), { signal }),
-  });
   const projects = useQuery({
-    queryKey: ['projects-picker', preferences.companyId, projectSearch],
+    queryKey: ['projects-picker', projectSearch],
     enabled: can('projects.read'),
     queryFn: ({ signal }) =>
       api<Page>(
@@ -96,7 +88,6 @@ export default function Shell() {
           queryString({
             limit: 100,
             search: projectSearch,
-            companyId: preferences.companyId || undefined,
           }),
         { signal },
       ),
@@ -115,26 +106,10 @@ export default function Shell() {
     refetchInterval: 60000,
   });
   const unread = asRows(notifications.data).filter((r) => !r.readAt).length;
-  const currentCompanyId = usePreferences((s) => s.companyId);
-  const setCompany = usePreferences((s) => s.setCompany);
   const currentProjectId = usePreferences((s) => s.projectId);
   const setProject = usePreferences((s) => s.setProject);
-  const companyAssigned =
-    !currentCompanyId ||
-    (user.companies ?? []).some((company) => company.companyId === currentCompanyId);
   const projectAssigned =
     !currentProjectId || user.projects.some((project) => project.projectId === currentProjectId);
-  useEffect(() => {
-    const userCompanyIds = new Set((user?.companies ?? []).map((company) => company.companyId));
-    if (currentCompanyId && !userCompanyIds.has(currentCompanyId)) {
-      setCompany('', '');
-    } else if (!currentCompanyId && companies.data?.items.length) {
-      const allowed =
-        companies.data.items.find((company) => userCompanyIds.has(String(company.id))) ??
-        companies.data.items[0];
-      if (allowed) setCompany(String(allowed.id), String(allowed.name));
-    }
-  }, [companies.data, currentCompanyId, setCompany, user?.companies]);
   useEffect(() => {
     const userProjectIds = new Set((user?.projects ?? []).map((p) => p.projectId));
     if (currentProjectId && !userProjectIds.has(currentProjectId)) {
@@ -142,8 +117,7 @@ export default function Shell() {
     } else if (!currentProjectId && projects.data?.items) {
       const allowed = projects.data.items.find(
         (p) =>
-          userProjectIds.has(String(p.id)) &&
-          (!currentCompanyId || String(p.companyId ?? '') === currentCompanyId),
+          userProjectIds.has(String(p.id)),
       );
       if (allowed) {
         setProject(
@@ -154,7 +128,7 @@ export default function Shell() {
         );
       }
     }
-  }, [projects.data, user?.projects, currentCompanyId, currentProjectId, setProject]);
+  }, [projects.data, user?.projects, currentProjectId, setProject]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
@@ -197,12 +171,6 @@ export default function Shell() {
     void queryClient.cancelQueries();
     setMobile(false);
   }
-  async function selectCompany(company: Row) {
-    if (company.id !== preferences.companyId && !(await confirmDiscard())) return;
-    preferences.setCompany(String(company.id), String(company.name));
-    void queryClient.cancelQueries();
-    setMobile(false);
-  }
   return (
     <div className={'app-shell ' + (sidebarCollapsed ? 'sidebar-collapsed' : '')}>
       <a className="skip-link" href="#main-content">
@@ -222,45 +190,11 @@ export default function Shell() {
         </NavLink>
         <div className="workspace-switchers">
           <SearchSelect
-            className="company-select"
-            triggerClassName="project-switcher"
-            ariaLabel={t('Switch company')}
-            value={preferences.companyId}
-            options={(companies.data?.items ?? []).map((company) => ({
-              value: company.id!,
-              label: String(company.name),
-            }))}
-            search={companySearch}
-            onSearch={setCompanySearch}
-            searchLabel={t('Search companies')}
-            selectedLabel={preferences.companyName}
-            disabled={!can('projects.read')}
-            loading={companies.isFetching}
-            error={companies.isError}
-            onRetry={() => void companies.refetch()}
-            clearable={false}
-            onChange={(value) => {
-              const company = companies.data?.items.find((item) => item.id === value);
-              if (company) void selectCompany(company);
-            }}
-            triggerContent={
-              <>
-                <span className="project-icon">
-                  <Landmark size={17} />
-                </span>
-                <span className="project-caption">
-                  <small>{t('Company')}</small>
-                  <strong>{preferences.companyName || t('Choose a company')}</strong>
-                </span>
-              </>
-            }
-          />
-          <SearchSelect
             className="project-select"
             triggerClassName="project-switcher"
             ariaLabel={t('Switch project')}
             value={preferences.projectId}
-            options={(projects.data?.items ?? []).map((p) => ({
+            options={(projects.data?.items ?? []).filter((p) => user.projects.some((access) => access.projectId === String(p.id))).map((p) => ({
               value: p.id!,
               label: String(p.name),
             }))}
@@ -268,10 +202,7 @@ export default function Shell() {
             onSearch={setProjectSearch}
             searchLabel={t('Search projects')}
             selectedLabel={preferences.projectName}
-            disabled={
-              !can('projects.read') ||
-              (Boolean(companies.data?.items.length) && !preferences.companyId)
-            }
+            disabled={!can('projects.read')}
             loading={projects.isFetching}
             error={projects.isError}
             onRetry={() => void projects.refetch()}
@@ -522,7 +453,7 @@ export default function Shell() {
           </div>
         )}
         <main id="main-content" className="workspace">
-          {companyAssigned && projectAssigned && <Outlet key={preferences.projectId} />}
+          {projectAssigned && <Outlet key={preferences.projectId} />}
         </main>
         <footer className="workspace-footer">
           <span>

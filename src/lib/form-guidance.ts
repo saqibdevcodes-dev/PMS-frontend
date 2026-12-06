@@ -1,6 +1,6 @@
 import { ownershipLabels, ownershipHelp } from './ownership';
 export const fieldLabels: Record<string, string> = {
-  logoId: 'Company logo',
+  logoId: 'Project logo',
   vendorId: 'Seller or supplier',
   fileReference: 'Purchase agreement reference',
   purchaseDate: 'Purchase date',
@@ -23,6 +23,8 @@ export const fieldLabels: Record<string, string> = {
   size: 'Property area',
   plannedPlotCount: 'Planned plots',
   plannedPlotArea: 'Total plot area',
+  purchasedArea: 'Purchased land area',
+  nonPlotAreas: 'Non-plot area (wastage)',
   plotAreaUnit: 'Plot area unit',
   measurementUnit: 'Area unit',
   features: 'Property features',
@@ -89,6 +91,8 @@ export const fieldHelp: Record<string, [string, string]> = {
     'e.g. 100',
     'Enter the total number of residential and commercial plots planned for this project.',
   ],
+  purchasedArea: ['e.g. 100', 'Total land bought for this project, in the project area unit. Leave blank for projects whose purchased area is not yet known.'],
+  nonPlotAreas: ['e.g. Park, roads or shared facilities', 'Add each non-plot allocation in the project area unit. For 100 marla bought and 20 marla of parks and roads, total plot area must be 80 marla or less.'],
   plannedPlotArea: [
     'e.g. 500',
     'Enter the combined area of all planned plots. Existing property areas stay unchanged. Correct any plots using another unit in Properties before adding more plots.',

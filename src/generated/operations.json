@@ -1048,7 +1048,6 @@
           "enum": [
             "PROJECT",
             "PROJECT_LOGO",
-            "COMPANY_LOGO",
             "UNIT",
             "FEATURE",
             "CUSTOMER",
@@ -1095,159 +1094,41 @@
     "multipart": false
   },
   {
-    "id": "get__companies",
-    "path": "/companies",
-    "method": "get",
-    "summary": "List companies assigned to the current user",
-    "permission": "projects.read",
-    "public": false,
-    "parameters": [
-      {
-        "name": "page",
-        "in": "query",
-        "required": false,
-        "schema": {
-          "default": 1,
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 9007199254740991
-        }
-      },
-      {
-        "name": "limit",
-        "in": "query",
-        "required": false,
-        "schema": {
-          "default": 25,
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 100
-        }
-      },
-      {
-        "name": "search",
-        "in": "query",
-        "required": false,
-        "schema": {
-          "type": "string",
-          "maxLength": 200
-        }
-      },
-      {
-        "name": "status",
-        "in": "query",
-        "required": false,
-        "schema": {
-          "type": "string",
-          "maxLength": 40
-        }
-      },
-      {
-        "name": "from",
-        "in": "query",
-        "required": false,
-        "schema": {
-          "type": "string",
-          "format": "date",
-          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
-        }
-      },
-      {
-        "name": "to",
-        "in": "query",
-        "required": false,
-        "schema": {
-          "type": "string",
-          "format": "date",
-          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
-        }
-      },
-      {
-        "name": "sort",
-        "in": "query",
-        "required": false,
-        "schema": {
-          "default": "desc",
-          "type": "string",
-          "enum": [
-            "asc",
-            "desc"
-          ]
-        }
-      }
-    ],
-    "multipart": false
-  },
-  {
-    "id": "post__companies",
-    "path": "/companies",
-    "method": "post",
-    "summary": "Create a company and make the current user its owner",
-    "permission": "projects.create",
+    "id": "delete__projects__projectId",
+    "path": "/projects/{projectId}",
+    "method": "delete",
+    "summary": "Delete a project and all its properties with the signed-in administrator password",
+    "permission": "users.manage",
     "public": false,
     "body": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "properties": {
-        "name": {
+        "password": {
           "type": "string",
-          "minLength": 2,
-          "maxLength": 200
+          "minLength": 1,
+          "maxLength": 128
         },
-        "logoId": {
-          "anyOf": [
-            {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            },
-            {
-              "type": "null"
-            }
-          ]
+        "confirmDeleteProperties": {
+          "type": "boolean",
+          "const": true
         },
-        "address": {
-          "default": "",
-          "type": "string",
-          "maxLength": 500
-        },
-        "phone": {
-          "default": "",
-          "type": "string",
-          "maxLength": 30
-        },
-        "email": {
-          "anyOf": [
-            {
-              "type": "string",
-              "const": ""
-            },
-            {
-              "type": "string",
-              "format": "email",
-              "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-            }
-          ]
+        "expectedPropertyCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
         }
       },
       "required": [
-        "name"
+        "password",
+        "confirmDeleteProperties",
+        "expectedPropertyCount"
       ],
       "additionalProperties": false
     },
-    "parameters": [],
-    "multipart": false
-  },
-  {
-    "id": "get__companies__companyId",
-    "path": "/companies/{companyId}",
-    "method": "get",
-    "summary": "Get company settings and counts",
-    "permission": "projects.read",
-    "public": false,
     "parameters": [
       {
-        "name": "companyId",
+        "name": "projectId",
         "in": "path",
         "required": true,
         "schema": {
@@ -1259,10 +1140,10 @@
     "multipart": false
   },
   {
-    "id": "patch__companies__companyId",
-    "path": "/companies/{companyId}",
+    "id": "patch__projects__projectId",
+    "path": "/projects/{projectId}",
     "method": "patch",
-    "summary": "Update company details and branding",
+    "summary": "Update project business rules",
     "permission": "projects.update",
     "public": false,
     "body": {
@@ -1274,6 +1155,45 @@
           "minLength": 2,
           "maxLength": 200
         },
+        "seller": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 200
+                },
+                "phone": {
+                  "type": "string",
+                  "minLength": 6,
+                  "maxLength": 30
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "email": {
+          "type": "string"
+        },
         "logoId": {
           "anyOf": [
             {
@@ -1286,35 +1206,142 @@
             }
           ]
         },
-        "address": {
-          "default": "",
+        "location": {
           "type": "string",
-          "maxLength": 500
+          "minLength": 2,
+          "maxLength": 300
         },
-        "phone": {
-          "default": "",
+        "description": {
           "type": "string",
-          "maxLength": 30
+          "maxLength": 4000
         },
-        "email": {
+        "features": {
+          "maxItems": 30,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "featureImages": {
+          "maxItems": 30,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "feature": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "imageId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            },
+            "required": [
+              "feature",
+              "imageId"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "photoId": {
           "anyOf": [
             {
               "type": "string",
-              "const": ""
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             },
             {
-              "type": "string",
-              "format": "email",
-              "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+              "type": "null"
             }
           ]
+        },
+        "photoIds": {
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "timezone": {
+          "type": "string"
+        },
+        "plannedPlotCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "purchasedArea": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(0|[1-9]\\d{0,15})(\\.\\d{1,2})?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "nonPlotAreas": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 100
+              },
+              "area": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,15})(\\.\\d{1,2})?$"
+              }
+            },
+            "required": [
+              "name",
+              "area"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "plannedPlotArea": {
+          "type": "string",
+          "pattern": "^(0|[1-9]\\d{0,15})(\\.\\d{1,2})?$"
+        },
+        "plotAreaUnit": {
+          "type": "string",
+          "enum": [
+            "marla",
+            "kanal",
+            "sq ft",
+            "sq yd",
+            "sq m",
+            "acre",
+            "hectare"
+          ]
+        },
+        "ndcValidityDays": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 365
         }
       },
       "additionalProperties": false
     },
     "parameters": [
       {
-        "name": "companyId",
+        "name": "projectId",
         "in": "path",
         "required": true,
         "schema": {
@@ -1326,22 +1353,32 @@
     "multipart": false
   },
   {
-    "id": "get__companies__companyId_members",
-    "path": "/companies/{companyId}/members",
+    "id": "get__projects__projectId",
+    "path": "/projects/{projectId}",
     "method": "get",
-    "summary": "List company members",
-    "permission": "users.manage",
+    "summary": "Project overview and setup progress",
+    "permission": "projects.read",
     "public": false,
     "parameters": [
       {
-        "name": "companyId",
+        "name": "projectId",
         "in": "path",
         "required": true,
         "schema": {
           "type": "string",
           "format": "uuid"
         }
-      },
+      }
+    ],
+    "multipart": false
+  },
+  {
+    "id": "get__project_sellers",
+    "path": "/project-sellers",
+    "method": "get",
+    "summary": "Seller contacts from assigned projects for project setup",
+    "public": false,
+    "parameters": [
       {
         "name": "page",
         "in": "query",
@@ -1419,54 +1456,10 @@
     "multipart": false
   },
   {
-    "id": "post__companies__companyId_members",
-    "path": "/companies/{companyId}/members",
-    "method": "post",
-    "summary": "Add or update a company member",
-    "permission": "users.manage",
-    "public": false,
-    "body": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "userId": {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-        },
-        "role": {
-          "type": "string",
-          "enum": [
-            "OWNER",
-            "ADMIN",
-            "MEMBER"
-          ]
-        }
-      },
-      "required": [
-        "userId",
-        "role"
-      ],
-      "additionalProperties": false
-    },
-    "parameters": [
-      {
-        "name": "companyId",
-        "in": "path",
-        "required": true,
-        "schema": {
-          "type": "string",
-          "format": "uuid"
-        }
-      }
-    ],
-    "multipart": false
-  },
-  {
     "id": "get__projects",
     "path": "/projects",
     "method": "get",
-    "summary": "List assigned projects for a company",
+    "summary": "List assigned projects",
     "permission": "projects.read",
     "public": false,
     "parameters": [
@@ -1542,16 +1535,6 @@
             "desc"
           ]
         }
-      },
-      {
-        "name": "companyId",
-        "in": "query",
-        "required": false,
-        "schema": {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-        }
       }
     ],
     "multipart": false
@@ -1560,7 +1543,7 @@
     "id": "post__projects",
     "path": "/projects",
     "method": "post",
-    "summary": "Create a project inside a company, account mappings and membership",
+    "summary": "Create a project with account mappings and creator access",
     "permission": "projects.create",
     "public": false,
     "body": {
@@ -1571,6 +1554,60 @@
           "type": "string",
           "minLength": 2,
           "maxLength": 200
+        },
+        "seller": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 200
+                },
+                "phone": {
+                  "type": "string",
+                  "minLength": 6,
+                  "maxLength": 30
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "address": {
+          "default": "",
+          "type": "string",
+          "maxLength": 500
+        },
+        "phone": {
+          "default": "",
+          "type": "string",
+          "maxLength": 30
+        },
+        "email": {
+          "default": "",
+          "type": "string"
+        },
+        "logoId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "location": {
           "type": "string",
@@ -1645,6 +1682,40 @@
           "minimum": 1,
           "maximum": 1000000
         },
+        "purchasedArea": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(0|[1-9]\\d{0,15})(\\.\\d{1,2})?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "nonPlotAreas": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 100
+              },
+              "area": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,15})(\\.\\d{1,2})?$"
+              }
+            },
+            "required": [
+              "name",
+              "area"
+            ],
+            "additionalProperties": false
+          }
+        },
         "plannedPlotArea": {
           "type": "string",
           "pattern": "^(0|[1-9]\\d{0,15})(\\.\\d{1,2})?$"
@@ -1666,11 +1737,6 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 365
-        },
-        "companyId": {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         }
       },
       "required": [
@@ -1680,154 +1746,6 @@
       "additionalProperties": false
     },
     "parameters": [],
-    "multipart": false
-  },
-  {
-    "id": "patch__projects__projectId",
-    "path": "/projects/{projectId}",
-    "method": "patch",
-    "summary": "Update project business rules",
-    "permission": "projects.update",
-    "public": false,
-    "body": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "name": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 200
-        },
-        "location": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 300
-        },
-        "description": {
-          "type": "string",
-          "maxLength": 4000
-        },
-        "features": {
-          "maxItems": 30,
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          }
-        },
-        "featureImages": {
-          "maxItems": 30,
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "feature": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 100
-              },
-              "imageId": {
-                "type": "string",
-                "format": "uuid",
-                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-              }
-            },
-            "required": [
-              "feature",
-              "imageId"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "photoId": {
-          "anyOf": [
-            {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "photoIds": {
-          "maxItems": 5,
-          "type": "array",
-          "items": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "currency": {
-          "type": "string",
-          "pattern": "^[A-Z]{3}$"
-        },
-        "timezone": {
-          "type": "string"
-        },
-        "plannedPlotCount": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 1000000
-        },
-        "plannedPlotArea": {
-          "type": "string",
-          "pattern": "^(0|[1-9]\\d{0,15})(\\.\\d{1,2})?$"
-        },
-        "plotAreaUnit": {
-          "type": "string",
-          "enum": [
-            "marla",
-            "kanal",
-            "sq ft",
-            "sq yd",
-            "sq m",
-            "acre",
-            "hectare"
-          ]
-        },
-        "ndcValidityDays": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 365
-        }
-      },
-      "additionalProperties": false
-    },
-    "parameters": [
-      {
-        "name": "projectId",
-        "in": "path",
-        "required": true,
-        "schema": {
-          "type": "string",
-          "format": "uuid"
-        }
-      }
-    ],
-    "multipart": false
-  },
-  {
-    "id": "get__projects__projectId",
-    "path": "/projects/{projectId}",
-    "method": "get",
-    "summary": "Project overview and setup progress",
-    "permission": "projects.read",
-    "public": false,
-    "parameters": [
-      {
-        "name": "projectId",
-        "in": "path",
-        "required": true,
-        "schema": {
-          "type": "string",
-          "format": "uuid"
-        }
-      }
-    ],
     "multipart": false
   },
   {
@@ -1854,7 +1772,7 @@
     "id": "get__projects__projectId_branding",
     "path": "/projects/{projectId}/branding",
     "method": "get",
-    "summary": "Company branding for a project, restricted to assigned staff",
+    "summary": "Project branding, restricted to assigned staff",
     "public": false,
     "parameters": [
       {

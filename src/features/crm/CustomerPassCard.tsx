@@ -1,6 +1,7 @@
 import { ShieldCheck } from 'lucide-react';
 import { QRCode } from '../../components/QRCode';
 import { RecordImage } from '../../components/ImageUpload';
+import { ProjectLogo } from '../../components/ProjectLogo';
 import { SignatureFooter } from '../../components/SignatureFooter';
 import { t, useLocale } from '../../lib/i18n';
 
@@ -11,7 +12,7 @@ export type PassCustomer = {
   photoId?: string | null;
   project?: {
     name: string;
-    company?: { name: string; logoId?: string | null } | null;
+    logoId?: string | null;
   } | null;
   owners?: Array<{
     current?: boolean;
@@ -31,9 +32,8 @@ export function customerPassIdentity(customer: PassCustomer) {
     false;
   return {
     code: customer.reference || `MEM-${customer.id.slice(0, 8).toUpperCase()}`,
-    companyName: customer.project?.company?.name || customer.project?.name || '',
     projectName: customer.project?.name || '',
-    logoId: customer.project?.company?.logoId || undefined,
+    logoId: customer.project?.logoId || undefined,
     ownsProperty,
   };
 }
@@ -52,10 +52,12 @@ export function CustomerPassCard({
   return (
     <div className="customer-id-card" id="printable-customer-badge">
       <div className="id-card-header">
-        {identity.logoId && (
-          <RecordImage id={identity.logoId} alt="" className="pass-company-logo" />
-        )}
-        {identity.companyName && <span className="org-name">{identity.companyName}</span>}
+        <ProjectLogo
+          logoId={identity.logoId ?? null}
+          name={identity.projectName}
+          className="pass-project-logo"
+        />
+        {identity.projectName && <span className="org-name">{identity.projectName}</span>}
         <span className="card-type">
           {t(
             identity.ownsProperty

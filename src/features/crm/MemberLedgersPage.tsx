@@ -1,3 +1,6 @@
+import { errorMessage } from '../../lib/error-messages';
+import { toast } from 'sonner';
+import { printSection } from '../../platform/adapter';
 import { useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -87,12 +90,12 @@ export default function MemberLedgersPage() {
       }),
   });
 
-  const handlePrint = () => {
-    document.body.classList.add('print-customer-statement-active');
-    window.print();
-    setTimeout(() => {
-      document.body.classList.remove('print-customer-statement-active');
-    }, 1000);
+  const handlePrint = async () => {
+    try {
+      await printSection('print-customer-statement-active');
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
   };
 
   const handleMemberSelect = (id: string) => {

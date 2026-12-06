@@ -10,7 +10,7 @@ import { asRows, row, type Row } from '../../lib/types';
 import { date, humanize } from '../../lib/format';
 import { Button, Modal, Skeleton, ErrorState } from '../../components/ui';
 import { QRCode } from '../../components/QRCode';
-import { ProjectLogo } from '../../components/ProjectLogo';
+import { ProjectLogo, useProjectBranding } from '../../components/ProjectLogo';
 import { print } from '../../platform/adapter';
 import { toast } from 'sonner';
 import { errorMessage } from '../../lib/error-messages';
@@ -25,7 +25,9 @@ export function PropertyFileModal({
 }) {
   useLocale();
   const projectId = usePreferences((s) => s.projectId);
-  const projectName = usePreferences((s) => s.projectName);
+  const savedProjectName = usePreferences((s) => s.projectName);
+  const branding = useProjectBranding(projectId);
+  const projectName = branding.data?.name ?? savedProjectName;
 
   const query = useQuery({
     queryKey: ['booking-property-file', projectId, bookingId],
@@ -90,7 +92,7 @@ export function PropertyFileModal({
               <div className="sheet-branding">
                 <ProjectLogo projectId={projectId} name={projectName} />
                 <div>
-                  <h2>{projectName || t('Real Estate Development')}</h2>
+                  <h2>{projectName || t('Project')}</h2>
                   <p>{t('Computerized Property Management & Allotment File')}</p>
                 </div>
               </div>

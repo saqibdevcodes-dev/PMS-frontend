@@ -30,6 +30,7 @@ import { chartColors as colors } from '../../lib/chart-colors';
 import { BrandLogo } from '../../components/BrandLogo';
 import { InstallmentCalendar } from './InstallmentCalendar';
 import { PropertyDealProfitability } from './PropertyDealProfitability';
+import { ProjectLandUse } from '../../components/ProjectLandUse';
 const CollectionChart = lazy(() =>
   import('./Charts').then((m) => ({ default: m.CollectionChart })),
 );
@@ -121,6 +122,21 @@ export default function Dashboard() {
             <ArrowRight size={16} />
           </Link>
         </Button>
+        {(can('transfers.request') || can('transfers.approve') || can('documents.manage')) && (
+          <Button variant="secondary" asChild>
+            <Link to="/forms/transfer">{t('Transfer form')}</Link>
+          </Button>
+        )}
+        {(can('bookings.read') || can('documents.manage')) && (
+          <Button variant="secondary" asChild>
+            <Link to="/forms/plot-allotment">{t('Plot allotment letter')}</Link>
+          </Button>
+        )}
+        {(can('bookings.read') || can('documents.manage')) && (
+          <Button variant="secondary" asChild>
+            <Link to="/forms/possession">{t('Possession letter')}</Link>
+          </Button>
+        )}
         <Unauthorized />
       </>
     );
@@ -205,6 +221,26 @@ export default function Dashboard() {
           })}
           actions={
             <>
+              {(can('bookings.read') || can('documents.manage')) && (
+                <Button variant="secondary" asChild>
+                  <Link to="/forms/possession">{t('Possession letter')}</Link>
+                </Button>
+              )}
+              {(can('bookings.read') || can('documents.manage')) && (
+                <Button variant="secondary" asChild>
+                  <Link to="/forms/plot-allotment">{t('Plot allotment letter')}</Link>
+                </Button>
+              )}
+              {(can('transfers.request') ||
+                can('transfers.approve') ||
+                can('documents.manage')) && (
+                <Button variant="secondary" asChild>
+                  <Link to="/forms/transfer">
+                    <CalendarDays size={16} />
+                    {t('Transfer form')}
+                  </Link>
+                </Button>
+              )}
               <Button
                 variant="secondary"
                 size="icon"
@@ -605,6 +641,7 @@ export default function Dashboard() {
       </div>
 
       {/* Property Acquisition, Expenses & Resale Profitability Engine */}
+      <ProjectLandUse projectId={projectId} />
       <PropertyDealProfitability />
 
       {/* Interactive Drilldown Modal */}

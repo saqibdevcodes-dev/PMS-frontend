@@ -40,7 +40,7 @@ export type CaseRecord = {
     owners: Owner[];
     unit: {
       number: string;
-      project: { name: string; logoId: string | null; company?: { name: string } | null };
+      project: { name: string; logoId: string | null };
     };
   };
 };
@@ -94,7 +94,6 @@ export function OwnershipCasePrint({
             <header className="receipt-brand">
               <ProjectLogo logoId={project.logoId} name={project.name} />
               <div>
-                {project.company?.name && <strong>{project.company.name}</strong>}
                 <h2>{project.name}</h2>
                 <p>{t('Customer copy')}</p>
               </div>

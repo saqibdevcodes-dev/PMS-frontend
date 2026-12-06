@@ -83,6 +83,8 @@ export function defaults(schema: JsonSchema): unknown {
 }
 export function normalize(schema: JsonSchema, value: unknown): unknown {
   if (nullable(schema) && (value === null || value === '')) return null;
+  if (schema.anyOf && nullable(schema))
+    return normalize(schema.anyOf.find((branch) => branch.type !== 'null')!, value);
   if (schemaType(schema) === 'object') {
     const record = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
     return Object.fromEntries(

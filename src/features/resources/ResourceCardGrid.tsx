@@ -4,7 +4,6 @@ import {
   Building2,
   Clock3,
   Grid2X2,
-  Landmark,
   MapPin,
   Ruler,
   Sparkles,
@@ -17,37 +16,29 @@ import { humanize, labelOf } from '../../lib/format';
 import { t, useLocale } from '../../lib/i18n';
 import { row, type Row } from '../../lib/types';
 
-type DirectoryKind = 'companies' | 'projects' | 'inventory' | 'customers';
+type DirectoryKind = 'projects' | 'inventory' | 'customers';
 
 const text = (value: unknown) => String(value ?? '').trim();
 const count = (value: unknown) => (Number.isFinite(Number(value)) ? Number(value) : 0);
 
 function CardMedia({ kind, record }: { kind: DirectoryKind; record: Row }) {
   const Icon =
-    kind === 'companies'
-      ? Landmark
-      : kind === 'projects'
+    kind === 'projects'
         ? Building2
         : kind === 'customers'
           ? Users
           : Grid2X2;
   const imageId = text(
-    kind === 'companies'
-      ? record.logoId
-      : (record.photoId ?? (kind === 'projects' ? record.logoId : '')),
+    (record.photoId ?? (kind === 'projects' ? record.logoId : '')),
   );
   const status =
-    kind === 'companies'
-      ? (record.active === false ? 'INACTIVE' : 'ACTIVE')
-      : kind === 'customers'
+    kind === 'customers'
         ? record.paymentStatus
         : record.status;
   const codeLabel =
     text(record.code) ||
     text(record.reference) ||
-    (kind === 'companies'
-      ? t('Companies')
-      : kind === 'projects'
+    (kind === 'projects'
         ? t('Project')
         : kind === 'customers'
           ? t('Customer')
@@ -106,30 +97,6 @@ function CardMedia({ kind, record }: { kind: DirectoryKind; record: Row }) {
         </span>
       ) : null}
     </div>
-  );
-}
-
-function CompanyBody({ record }: { record: Row }) {
-  const totals = row(record._count);
-  const contact = [text(record.phone), text(record.email)].filter(Boolean).join(' · ');
-  return (
-    <>
-      <p className="directory-card-location">
-        <MapPin size={14} aria-hidden />
-        <span>{text(record.address) || t('Not added yet')}</span>
-      </p>
-      <p className="directory-card-description">{contact || t('Not added yet')}</p>
-      <dl className="directory-card-stats">
-        <div>
-          <dt>{t('Projects')}</dt>
-          <dd>{count(totals.projects ?? record.projectsCount)}</dd>
-        </div>
-        <div>
-          <dt>{t('Team members')}</dt>
-          <dd>{count(totals.members ?? record.membersCount)}</dd>
-        </div>
-      </dl>
-    </>
   );
 }
 
@@ -293,9 +260,7 @@ export function ResourceCardGrid({
                 {labelOf(record)}
               </h3>
             </header>
-            {kind === 'companies' ? (
-              <CompanyBody record={record} />
-            ) : kind === 'projects' ? (
+            {kind === 'projects' ? (
               <ProjectBody record={record} />
             ) : kind === 'customers' ? (
               <CustomerBody record={record} />

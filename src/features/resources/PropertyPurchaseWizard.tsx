@@ -6,7 +6,6 @@ import { Money } from '../../components/Money';
 import { useState, useMemo, useId } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import {
-  Building2,
   Hammer,
   Plus,
   Trash2,
@@ -15,7 +14,6 @@ import {
   ArrowLeft,
   UserPlus,
   Check,
-  MapPin,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -25,8 +23,6 @@ import { operation, projectRoot } from '../../lib/contract';
 import { usePreferences } from '../../stores/preferences';
 import { t, useLocale } from '../../lib/i18n';
 import { SchemaForm } from '../../components/SchemaForm';
-import { SearchSelect } from '../../components/SearchSelect';
-import { humanize } from '../../lib/format';
 
 import { Button, Modal, ErrorState, Skeleton } from '../../components/ui';
 import type { Row, Operation } from '../../lib/types';
@@ -99,22 +95,17 @@ function PurchaseEditor({
   onClose: () => void;
   onSuccess?: () => void;
 }) {
-  const locale = useLocale();
+  useLocale();
   const projectId = usePreferences((s) => s.projectId);
   const currency = usePreferences((s) => s.currency) || 'PKR';
   const isEdit = Boolean(record?.id);
   const isPosted = record?.status === 'POSTED';
 
-  // Wizard Step: 1 = Property, 2 = Price & Parties, 3 = Expenses & Finalize
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  // Seller and new property details first; costs and review second.
+  const [step, setStep] = useState<1 | 2>(1);
 
   // Form State - Step 1
   const initialUnitId = record ? String(record.unitId ?? (record.unit as Row)?.id ?? '') : '';
-  const [propertyMode, setPropertyMode] = useState<'inventory' | 'custom'>(() =>
-    record ? (initialUnitId ? 'inventory' : 'custom') : 'custom',
-  );
-  const [selectedUnitId, setSelectedUnitId] = useState<string>(initialUnitId);
-  const [unitSearch, setUnitSearch] = useState('');
   const [newProperty, setNewProperty] = useState<Row | null>(null);
   const [propertyConfirmed, setPropertyConfirmed] = useState(false);
   const [title, setTitle] = useState(() => (record?.title ? String(record.title) : ''));
@@ -128,10 +119,16 @@ function PurchaseEditor({
       : new Date().toISOString().slice(0, 10),
   );
 
-  // Form State - Step 2
-  const [vendorId, setVendorId] = useState(() =>
-    record ? String(record.vendorId ?? (record.vendor as Row)?.id ?? '') : '',
+  // Seller and agreement details belong to step 1.
+  const [sellerChoice, setSellerChoice] = useState<string | null>(() =>
+    record ? String(record.vendorId ?? (record.vendor as Row)?.id ?? '') : null,
   );
+  const project = useQuery({
+    queryKey: ['purchase-project-defaults', projectId],
+    enabled: Boolean(projectId && can('projects.read')),
+    queryFn: ({ signal }) => api<Row>(`/projects/${projectId}`, { signal }),
+  });
+  const vendorId = sellerChoice ?? String(project.data?.defaultSellerId ?? '');
   const [price, setPrice] = useState(() => (record?.price != null ? String(record.price) : ''));
   const initialDealerId = record ? String(record.dealerId ?? (record.dealer as Row)?.id ?? '') : '';
   const initialBrokerage = record?.brokerage != null ? String(record.brokerage) : '0';
@@ -146,11 +143,11 @@ function PurchaseEditor({
   const [newSellerName, setNewSellerName] = useState('');
   const [newSellerPhone, setNewSellerPhone] = useState('');
 
-  // Form State - Step 3 (Expenses)
+  // Step 2: expenses and review.
   const initialExpenses: ExpenseItem[] = useMemo(() => {
     if (record && Array.isArray(record.expenseItems) && record.expenseItems.length > 0) {
       return (record.expenseItems as Array<Partial<ExpenseItem>>).map((item, idx) => ({
-        id: item.id || `exp-${Date.now()}-${idx}`,
+        id: item.id || `expense-${idx}`,
         name: String(item.name || ''),
         category: String(item.category || 'Renovation & Building'),
         amount: String(item.amount || '0'),
@@ -175,38 +172,6 @@ function PurchaseEditor({
   }, [record, initialExpenses]);
   const [baseOtherCosts, setBaseOtherCosts] = useState(initialBaseOtherCosts);
 
-  // Fetch Units for this project
-  const unitsQuery = useQuery({
-    queryKey: ['units-for-purchase', projectId],
-    enabled: Boolean(projectId && can('inventory.read')),
-    retry: false,
-    queryFn: ({ signal }) => allPages<Row>(`/projects/${projectId}/units`, signal),
-  });
-
-  // Fetch existing property purchases to prevent selecting already acquired properties
-  const purchasesQuery = useQuery({
-    queryKey: ['property-purchases-for-units', projectId],
-    enabled: Boolean(projectId),
-    retry: false,
-    queryFn: ({ signal }) => allPages<Row>(`/projects/${projectId}/property-purchases`, signal),
-  });
-
-  // Map of units that already have an active/draft purchase
-  const purchasedUnitsMap = useMemo(() => {
-    const map = new Map<string, { id: string; reference: string }>();
-    for (const p of purchasesQuery.data ?? []) {
-      const uId = p.unitId || (p.unit as Row)?.id;
-      // Do not mark as already purchased if it was voided, or if it is the current record being edited
-      if (uId && p.status !== 'VOIDED' && (!record || String(p.id) !== String(record.id))) {
-        map.set(String(uId), {
-          id: String(p.id),
-          reference: String(p.reference || ''),
-        });
-      }
-    }
-    return map;
-  }, [purchasesQuery.data, record]);
-
   // Fetch Vendors
   const vendorsQuery = useQuery({
     queryKey: ['vendors-for-purchase', projectId],
@@ -215,76 +180,7 @@ function PurchaseEditor({
     queryFn: ({ signal }) => allPages<Row>(`/projects/${projectId}/vendors?role=SELLER`, signal),
   });
 
-  const availableUnits = useMemo(() => unitsQuery.data ?? [], [unitsQuery.data]);
   const sellerVendors = useMemo(() => vendorsQuery.data ?? [], [vendorsQuery.data]);
-  const selectedUnit = availableUnits.find((unit) => String(unit.id) === selectedUnitId);
-  const unitSelectable = (unit: Row) =>
-    (isEdit && String(unit.id) === initialUnitId) ||
-    (!purchasedUnitsMap.has(String(unit.id)) && String(unit.status) === 'AVAILABLE');
-  const unitOptions = useMemo(() => {
-    const search = unitSearch.trim().toLocaleLowerCase();
-    return availableUnits
-      .map((unit) => {
-        const purchased = purchasedUnitsMap.get(String(unit.id));
-        const status = t(humanize(String(unit.status ?? '')));
-        const type = t(humanize(String(unit.type ?? '')));
-        const details = [
-          unit.size ? `${unit.size} ${unit.measurementUnit ?? ''}` : '',
-          unit.block ? `${t('Block')} ${unit.block}` : '',
-          purchased ? `${t('Already purchased')}: ${purchased.reference}` : '',
-        ]
-          .filter(Boolean)
-          .join(' · ');
-        const disabled =
-          !(isEdit && String(unit.id) === initialUnitId) &&
-          (Boolean(purchased) || String(unit.status) !== 'AVAILABLE');
-        return {
-          value: String(unit.id),
-          label: `${String(unit.number ?? '')} — ${type}`,
-          sublabel: details,
-          status,
-          disabled,
-          group: t(disabled ? 'Unavailable properties' : 'Available properties'),
-        };
-      })
-      .sort(
-        (a, b) =>
-          Number(a.disabled) - Number(b.disabled) ||
-          a.label.localeCompare(b.label, locale, { numeric: true }),
-      )
-      .filter((option) =>
-        `${option.label} ${option.sublabel} ${option.status}`.toLocaleLowerCase().includes(search),
-      );
-  }, [availableUnits, purchasedUnitsMap, unitSearch, locale, isEdit, initialUnitId]);
-
-  // When a unit is chosen from inventory, auto-fill property title and location
-  function handleSelectUnit(unitId: string) {
-    const selected = availableUnits.find((item) => String(item.id) === unitId);
-    if (unitId && (!selected || !unitSelectable(selected))) {
-      toast.error(
-        t(
-          'This property has already been acquired in another purchase and cannot be selected again.',
-        ),
-      );
-      return;
-    }
-    setSelectedUnitId(unitId);
-    const u = selected;
-    if (u) {
-      const unitNum = String(u.number ?? '');
-      const unitType = String(u.type ?? '');
-      const block = u.block ? `Block ${u.block}` : '';
-      const phase = u.phase ? `Phase ${u.phase}` : '';
-      const autoTitle = `${unitType ? unitType + ' ' : ''}${unitNum}`.trim();
-      const autoLocation = [block, phase].filter(Boolean).join(', ') || 'Project Site';
-
-      setTitle(autoTitle);
-      setLocation(autoLocation);
-      if (!fileReference) {
-        setFileReference(`REF-${unitNum.replace(/[^a-zA-Z0-9]/g, '')}`);
-      }
-    }
-  }
 
   // Quick Add Seller Mutation
   const createSellerMutation = useMutation({
@@ -301,7 +197,7 @@ function PurchaseEditor({
     onSuccess: (created) => {
       toast.success(t('Seller registered successfully'));
       vendorsQuery.refetch();
-      if (created?.id) setVendorId(String(created.id));
+      if (created?.id) setSellerChoice(String(created.id));
       setNewSellerName('');
       setNewSellerPhone('');
       setShowQuickAddSeller(false);
@@ -323,13 +219,16 @@ function PurchaseEditor({
     setExpenseItems((prev) => [...prev, newItem]);
   }
 
+  const savedExpenseIds = new Set(initialExpenses.map((item) => item.id));
   function updateExpenseItem(id: string, field: 'name' | 'amount', value: string) {
+    if (savedExpenseIds.has(id)) return;
     setExpenseItems((prev) =>
       prev.map((item) => (item.id === id ? { ...item, [field]: value } : item)),
     );
   }
 
   function removeExpenseItem(id: string) {
+    if (savedExpenseIds.has(id)) return;
     setExpenseItems((prev) => prev.filter((item) => item.id !== id));
   }
 
@@ -348,14 +247,12 @@ function PurchaseEditor({
     .plus(numBaseOther)
     .plus(numRenovationSum);
   const currentDraft = JSON.stringify({
-    propertyMode,
-    selectedUnitId,
     newProperty,
     title,
     location,
     fileReference,
     purchaseDate,
-    vendorId,
+    sellerChoice,
     price,
     brokerage,
     taxes,
@@ -373,11 +270,7 @@ function PurchaseEditor({
 
   // Validation
   const isStep1Valid = Boolean(
-    propertyMode === 'custom'
-      ? isEdit || (newProperty && propertyConfirmed)
-      : selectedUnitId &&
-          ((isEdit && selectedUnitId === initialUnitId) ||
-            Boolean(selectedUnit && unitSelectable(selectedUnit))),
+    vendorId && !showQuickAddSeller && (isEdit || (newProperty && propertyConfirmed)),
   );
 
   const isStep2Valid = Boolean(
@@ -401,8 +294,8 @@ function PurchaseEditor({
   const submitMutation = useMutation({
     mutationFn: async () => {
       const payload = {
-        unitId: propertyMode === 'inventory' && selectedUnitId ? selectedUnitId : null,
-        ...(!isEdit && propertyMode === 'custom' && newProperty ? { unit: newProperty } : {}),
+        unitId: isEdit ? initialUnitId || null : null,
+        ...(!isEdit && newProperty ? { unit: newProperty } : {}),
         dealerId: initialDealerId || null,
         vendorId,
         title: title.trim(),
@@ -489,78 +382,44 @@ function PurchaseEditor({
             )
           : isEdit
             ? t('Review and update property details, prices, dealer fees & renovation expenses')
-            : t(
-                'Step-by-step acquisition workflow: property selection, price, dealer fee & building expenses',
-              )
+            : t('Select the seller and add a new property, then review costs and expenses.')
       }
       wide
     >
       <div className="pw-wizard">
-        {/* Modern Stepper Navigation */}
-        <div className="pw-stepper">
-          {/* Step 1 */}
+        <div className="pw-stepper" aria-label={t('Property acquisition steps')}>
           <button
             type="button"
             className="pw-step-item"
-            onClick={() => {
-              if (step > 1 && propertyMode === 'custom' && !isEdit) setPropertyConfirmed(false);
-              setStep(1);
-            }}
+            aria-current={step === 1 ? 'step' : undefined}
+            onClick={() => setStep(1)}
           >
-            <div
-              className={`pw-step-badge ${
-                step === 1 ? 'active' : step > 1 ? 'completed' : 'pending'
-              }`}
-            >
-              {step > 1 ? <Check size={16} /> : 1}
+            <div className={`pw-step-badge ${step === 1 ? 'active' : 'completed'}`}>
+              {step === 1 ? 1 : <Check size={16} />}
             </div>
             <div>
-              <div className="pw-step-text-title">{t('1. Property')}</div>
-              <div className="pw-step-text-sub">{t('Unit / Land parcel')}</div>
+              <div className="pw-step-text-title">{t('1. Seller & property')}</div>
+              <div className="pw-step-text-sub">{t('Seller, property & agreement')}</div>
             </div>
           </button>
-
-          <div className={`pw-step-connector ${step > 1 ? 'active' : ''}`} />
-
-          {/* Step 2 */}
+          <div className={`pw-step-connector ${step === 2 ? 'active' : ''}`} />
           <button
             type="button"
             className="pw-step-item"
-            disabled={!isStep1Valid}
-            onClick={() => isStep1Valid && setStep(2)}
-          >
-            <div
-              className={`pw-step-badge ${
-                step === 2 ? 'active' : step > 2 ? 'completed' : 'pending'
-              }`}
-            >
-              {step > 2 ? <Check size={16} /> : 2}
-            </div>
-            <div>
-              <div className="pw-step-text-title">{t('2. Purchase details')}</div>
-              <div className="pw-step-text-sub">{t('Agreement, seller & costs')}</div>
-            </div>
-          </button>
-
-          <div className={`pw-step-connector ${step > 2 ? 'active' : ''}`} />
-
-          {/* Step 3 */}
-          <button
-            type="button"
-            className="pw-step-item"
+            aria-current={step === 2 ? 'step' : undefined}
             disabled={!isStep1Valid || !isStep2Valid}
-            onClick={() => isStep1Valid && isStep2Valid && setStep(3)}
+            onClick={() => setStep(2)}
           >
-            <div className={`pw-step-badge ${step === 3 ? 'active' : 'pending'}`}>3</div>
+            <div className={`pw-step-badge ${step === 2 ? 'active' : 'pending'}`}>2</div>
             <div>
-              <div className="pw-step-text-title">{t('3. Expenses & Finish')}</div>
-              <div className="pw-step-text-sub">{t('Renovation & building')}</div>
+              <div className="pw-step-text-title">{t('2. Expenses & finish')}</div>
+              <div className="pw-step-text-sub">{t('Costs, renovation & review')}</div>
             </div>
           </button>
         </div>
 
         {/* ====================================================================
-            STEP 1: PROPERTY SELECTION
+            STEP 1: SELLER, NEW PROPERTY AND AGREEMENT
             ==================================================================== */}
         {step === 1 && (
           <div className="pw-step-body">
@@ -571,227 +430,6 @@ function PurchaseEditor({
                 )}
               </p>
             )}
-            {/* Visual Choice Cards */}
-            <div className="pw-choice-grid">
-              <div
-                className={`pw-choice-card ${propertyMode === 'inventory' ? 'selected' : ''}`}
-                onClick={() => !isPosted && can('inventory.read') && setPropertyMode('inventory')}
-              >
-                <div className="pw-choice-header">
-                  <div className="pw-choice-icon">
-                    <Building2 size={20} />
-                  </div>
-                  {propertyMode === 'inventory' && (
-                    <span style={{ color: 'var(--primary, #355e85)' }}>
-                      <CheckCircle2 size={18} />
-                    </span>
-                  )}
-                </div>
-                <div className="pw-choice-title">{t('Select from Project Inventory')}</div>
-                <div className="pw-choice-desc">
-                  {t(
-                    'Link directly to an existing unit, plot, apartment or commercial space registered in this project.',
-                  )}
-                </div>
-              </div>
-
-              <div
-                className={`pw-choice-card ${propertyMode === 'custom' ? 'selected' : ''}`}
-                onClick={() => !isPosted && setPropertyMode('custom')}
-              >
-                <div className="pw-choice-header">
-                  <div className="pw-choice-icon">
-                    <MapPin size={20} />
-                  </div>
-                  {propertyMode === 'custom' && (
-                    <span style={{ color: 'var(--primary, #355e85)' }}>
-                      <CheckCircle2 size={18} />
-                    </span>
-                  )}
-                </div>
-                <div className="pw-choice-title">
-                  {t(isEdit ? 'Custom / Unlisted Land Parcel' : 'Add New Property')}
-                </div>
-                <div className="pw-choice-desc">
-                  {t(
-                    isEdit
-                      ? 'Acquire external raw land, bulk acreage or unlisted parcel for future plotting.'
-                      : 'Enter the same property details used in Add property, then record its acquisition.',
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Inventory Unit Selector */}
-            {propertyMode === 'inventory' && (
-              <div className="pw-form-group">
-                <label className="pw-label">
-                  <span>{t('Choose Property from Inventory')}</span>
-                  <span className="pw-req">*</span>
-                </label>
-                <SearchSelect
-                  value={selectedUnitId}
-                  onChange={handleSelectUnit}
-                  disabled={isPosted}
-                  options={unitOptions}
-                  search={unitSearch}
-                  onSearch={setUnitSearch}
-                  placeholder={t('-- Choose Property / Unit --')}
-                  searchLabel={t('Search properties')}
-                  ariaLabel={t('Choose Property from Inventory')}
-                  triggerClassName="pw-select pw-unit-trigger"
-                  className="pw-unit-picker"
-                  selectedLabel={
-                    selectedUnit
-                      ? `${String(selectedUnit.number)} — ${t(humanize(String(selectedUnit.type)))}`
-                      : undefined
-                  }
-                  loading={unitsQuery.isLoading || purchasesQuery.isLoading}
-                  error={unitsQuery.isError || purchasesQuery.isError}
-                  onRetry={() => {
-                    void unitsQuery.refetch();
-                    void purchasesQuery.refetch();
-                  }}
-                  clearable={false}
-                  footer={
-                    !isEdit && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() => setPropertyMode('custom')}
-                      >
-                        <Plus size={14} />
-                        {t('Add New Property')}
-                      </Button>
-                    )
-                  }
-                />
-                {!isEdit &&
-                  !unitsQuery.isLoading &&
-                  !unitsQuery.isError &&
-                  !purchasesQuery.isLoading &&
-                  !purchasesQuery.isError &&
-                  !availableUnits.some(unitSelectable) && (
-                    <div className="pw-empty-inventory">
-                      <p className="muted">
-                        {t('No properties are available for purchase in this project.')}
-                      </p>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={() => setPropertyMode('custom')}
-                      >
-                        <Plus size={14} />
-                        {t('Add New Property')}
-                      </Button>
-                    </div>
-                  )}
-              </div>
-            )}
-
-            {propertyMode === 'custom' && !isEdit && (
-              <div className="pw-property-form">
-                <p className="muted">
-                  {t(
-                    'The property price is an initial value. Set the asking price when you finalize and list it for sale.',
-                  )}
-                </p>
-                <SchemaForm
-                  schema={propertySchema}
-                  operationPath={projectRoot + '/units'}
-                  initial={newProperty ?? undefined}
-                  label="Continue to purchase details"
-                  footerNote="Property details will be saved with the purchase draft."
-                  onSubmit={(values) => {
-                    setNewProperty(values);
-                    setPropertyConfirmed(true);
-                    setTitle(String(values.number ?? ''));
-                    setLocation(
-                      [values.phase, values.block, values.sector, values.tower, values.floor]
-                        .filter(Boolean)
-                        .join(', '),
-                    );
-                    setStep(2);
-                  }}
-                />
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ====================================================================
-            STEP 2: PURCHASE DETAILS, PRICE & SELLER
-            ==================================================================== */}
-        {step === 2 && (
-          <div className="pw-step-body">
-            {/* Purchase title, location, agreement and date */}
-            <div className="pw-grid-2">
-              <div className="pw-form-group">
-                <label className="pw-label">
-                  <span>{t('Property Title / Description')}</span>
-                  <span className="pw-req">*</span>
-                </label>
-                <input
-                  className="pw-input"
-                  placeholder={t('e.g. Plot 42, Block B or 10-Kanal Commercial Land')}
-                  aria-label={t('Property Title / Description')}
-                  value={title}
-                  disabled={isPosted}
-                  onChange={(e) => setTitle(e.target.value)}
-                />
-              </div>
-
-              <div className="pw-form-group">
-                <label className="pw-label">
-                  <span>{t('Location / Site Details')}</span>
-                  <span className="pw-req">*</span>
-                </label>
-                <input
-                  className="pw-input"
-                  placeholder={t('e.g. Main Boulevard, Sector C or GT Road Khasra 412')}
-                  aria-label={t('Location / Site Details')}
-                  value={location}
-                  disabled={isPosted}
-                  onChange={(e) => setLocation(e.target.value)}
-                />
-              </div>
-            </div>
-
-            {/* Agreement Ref & Acquisition Date */}
-            <div className="pw-grid-2">
-              <div className="pw-form-group">
-                <label className="pw-label">
-                  <span>{t('Agreement / File Reference')}</span>
-                  <span className="pw-req">*</span>
-                </label>
-                <input
-                  className="pw-input"
-                  placeholder={t('e.g. AGR-2026-LND-01 or FILE-889')}
-                  aria-label={t('Agreement / File Reference')}
-                  value={fileReference}
-                  disabled={isPosted}
-                  onChange={(e) => setFileReference(e.target.value)}
-                />
-                <span style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
-                  {t('Must be unique per seller and project')}
-                </span>
-              </div>
-
-              <div className="pw-form-group">
-                <label className="pw-label">
-                  <span>{t('Acquisition Date')}</span>
-                  <span className="pw-req">*</span>
-                </label>
-                <input
-                  type="date"
-                  className="pw-input"
-                  aria-label={t('Acquisition Date')}
-                  value={purchaseDate}
-                  disabled={isPosted}
-                  onChange={(e) => setPurchaseDate(e.target.value)}
-                />
-              </div>
-            </div>
             {/* Seller Selection with Smooth In-line Quick Add */}
             <div className="pw-form-group">
               <div
@@ -894,9 +532,18 @@ function PurchaseEditor({
                   aria-label={t('Seller / Landowner')}
                   value={vendorId}
                   disabled={isPosted}
-                  onChange={(e) => setVendorId(e.target.value)}
+                  onChange={(e) => setSellerChoice(e.target.value)}
                 >
                   <option value="">{t('-- Choose Seller / Landowner --')}</option>
+                  {vendorId && !sellerVendors.some((seller) => seller.id === vendorId) && (
+                    <option value={vendorId}>
+                      {String(
+                        (project.data?.defaultSeller as Row)?.name ??
+                          (record?.vendor as Row)?.name ??
+                          t('Current project seller'),
+                      )}
+                    </option>
+                  )}
                   {sellerVendors.map((s) => (
                     <option key={String(s.id)} value={String(s.id)}>
                       {`${String(s.name ?? '')} (${String(s.phone ?? 'No phone')}) [${String(s.category ?? '')}]`}
@@ -904,8 +551,111 @@ function PurchaseEditor({
                   ))}
                 </select>
               )}
+              {vendorsQuery.isError && (
+                <ErrorState error={vendorsQuery.error} retry={() => void vendorsQuery.refetch()} />
+              )}
             </div>
 
+            {isEdit && (
+              <p className="muted">
+                {t('Property')}: {String((record?.unit as Row)?.number ?? record?.title ?? '')}
+              </p>
+            )}
+            {!isEdit && (
+              <div className="pw-property-form">
+                <p className="muted">
+                  {t(
+                    'The property price is an initial value. Set the asking price when you finalize and list it for sale.',
+                  )}
+                </p>
+                <SchemaForm
+                  schema={propertySchema}
+                  operationPath={projectRoot + '/units'}
+                  initial={newProperty ?? undefined}
+                  onChange={() => setPropertyConfirmed(false)}
+                  label="Confirm property details"
+                  footerNote="Property details will be saved with the purchase draft."
+                  onSubmit={(values) => {
+                    setNewProperty(values);
+                    setPropertyConfirmed(true);
+                    setTitle(String(values.number ?? ''));
+                    setLocation(
+                      [values.phase, values.block, values.sector, values.tower, values.floor]
+                        .filter(Boolean)
+                        .join(', ') || String(project.data?.location ?? 'Project Site'),
+                    );
+                  }}
+                />
+              </div>
+            )}
+            {/* Purchase title, location, agreement and date */}
+            <div className="pw-grid-2">
+              <div className="pw-form-group">
+                <label className="pw-label">
+                  <span>{t('Property Title / Description')}</span>
+                  <span className="pw-req">*</span>
+                </label>
+                <input
+                  className="pw-input"
+                  placeholder={t('e.g. Plot 42, Block B or 10-Kanal Commercial Land')}
+                  aria-label={t('Property Title / Description')}
+                  value={title}
+                  disabled={isPosted}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
+              </div>
+
+              <div className="pw-form-group">
+                <label className="pw-label">
+                  <span>{t('Location / Site Details')}</span>
+                  <span className="pw-req">*</span>
+                </label>
+                <input
+                  className="pw-input"
+                  placeholder={t('e.g. Main Boulevard, Sector C or GT Road Khasra 412')}
+                  aria-label={t('Location / Site Details')}
+                  value={location}
+                  disabled={isPosted}
+                  onChange={(e) => setLocation(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {/* Agreement Ref & Acquisition Date */}
+            <div className="pw-grid-2">
+              <div className="pw-form-group">
+                <label className="pw-label">
+                  <span>{t('Agreement / File Reference')}</span>
+                  <span className="pw-req">*</span>
+                </label>
+                <input
+                  className="pw-input"
+                  placeholder={t('e.g. AGR-2026-LND-01 or FILE-889')}
+                  aria-label={t('Agreement / File Reference')}
+                  value={fileReference}
+                  disabled={isPosted}
+                  onChange={(e) => setFileReference(e.target.value)}
+                />
+                <span style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
+                  {t('Must be unique per seller and project')}
+                </span>
+              </div>
+
+              <div className="pw-form-group">
+                <label className="pw-label">
+                  <span>{t('Acquisition Date')}</span>
+                  <span className="pw-req">*</span>
+                </label>
+                <input
+                  type="date"
+                  className="pw-input"
+                  aria-label={t('Acquisition Date')}
+                  value={purchaseDate}
+                  disabled={isPosted}
+                  onChange={(e) => setPurchaseDate(e.target.value)}
+                />
+              </div>
+            </div>
             {/* Purchase Price Hero Input */}
             <div className="pw-form-group">
               <label className="pw-label" htmlFor="purchase-price">
@@ -936,6 +686,7 @@ function PurchaseEditor({
               </label>
               <MoneyInput
                 id="purchase-brokerage"
+                disabled={isEdit && exactMoney(record?.brokerage).gt(0)}
                 className="pw-input"
                 value={brokerage}
                 onValueChange={setBrokerage}
@@ -961,6 +712,7 @@ function PurchaseEditor({
                   className="pw-input"
                   placeholder="0.00"
                   id="purchase-taxes"
+                  disabled={isEdit && exactMoney(record?.taxes).gt(0)}
                   value={taxes}
                   onValueChange={setTaxes}
                 />
@@ -978,6 +730,7 @@ function PurchaseEditor({
                   className="pw-input"
                   placeholder="0.00"
                   id="purchase-legalFees"
+                  disabled={isEdit && exactMoney(record?.legalFees).gt(0)}
                   value={legalFees}
                   onValueChange={setLegalFees}
                 />
@@ -987,9 +740,9 @@ function PurchaseEditor({
         )}
 
         {/* ====================================================================
-            STEP 3: EXPENSES & FINALIZE
+            STEP 2: EXPENSES & FINALIZE
             ==================================================================== */}
-        {step === 3 && (
+        {step === 2 && (
           <div className="pw-step-body">
             <div className="pw-form-group">
               <label className="pw-label" htmlFor="purchase-other-costs">
@@ -997,6 +750,7 @@ function PurchaseEditor({
               </label>
               <MoneyInput
                 id="purchase-other-costs"
+                disabled={isEdit && exactMoney(initialBaseOtherCosts).gt(0)}
                 className="pw-input"
                 value={baseOtherCosts}
                 onValueChange={setBaseOtherCosts}
@@ -1006,7 +760,7 @@ function PurchaseEditor({
             <div className="pw-choice-grid">
               <div
                 className={`pw-choice-card ${!hasRenovation ? 'selected' : ''}`}
-                onClick={() => setHasRenovation(false)}
+                onClick={() => !initialExpenses.length && setHasRenovation(false)}
               >
                 <div className="pw-choice-header">
                   <div className="pw-choice-icon">
@@ -1052,6 +806,9 @@ function PurchaseEditor({
               </div>
             </div>
 
+            <p className="muted">
+              {t('Saved expenses cannot be edited or deleted. You can add new expenses.')}
+            </p>
             {/* Dynamic Renovation Line Items */}
             {hasRenovation && (
               <div
@@ -1115,6 +872,7 @@ function PurchaseEditor({
                         placeholder={t(
                           'Expense description / category (e.g. Paint, Plumbing, Structure)',
                         )}
+                        disabled={savedExpenseIds.has(item.id)}
                         value={item.name}
                         onChange={(e) => updateExpenseItem(item.id, 'name', e.target.value)}
                         style={{ flex: 2, padding: '7px 10px' }}
@@ -1129,6 +887,7 @@ function PurchaseEditor({
                           className="pw-input"
                           placeholder="0.00"
                           aria-label={t('Amount')}
+                          disabled={savedExpenseIds.has(item.id)}
                           value={item.amount}
                           style={{ width: '100%', padding: '7px 10px', fontWeight: 700 }}
                           onValueChange={(value) => updateExpenseItem(item.id, 'amount', value)}
@@ -1136,6 +895,7 @@ function PurchaseEditor({
                       </div>
                       <button
                         type="button"
+                        disabled={savedExpenseIds.has(item.id)}
                         onClick={() => removeExpenseItem(item.id)}
                         style={{
                           background: 'none',
@@ -1216,9 +976,7 @@ function PurchaseEditor({
               <Button
                 variant="secondary"
                 onClick={() => {
-                  if (step === 2 && propertyMode === 'custom' && !isEdit)
-                    setPropertyConfirmed(false);
-                  setStep((s) => (s - 1) as 1 | 2);
+                  setStep(1);
                 }}
               >
                 <ArrowLeft size={15} style={{ marginRight: 6 }} />
@@ -1235,11 +993,11 @@ function PurchaseEditor({
           </div>
 
           <div>
-            {step === 1 && propertyMode === 'custom' && !isEdit ? null : step < 3 ? (
+            {step === 1 ? (
               <Button
                 variant="primary"
-                disabled={step === 1 ? !isStep1Valid : !isStep2Valid}
-                onClick={() => setStep((s) => (s + 1) as 2 | 3)}
+                disabled={!isStep1Valid || !isStep2Valid}
+                onClick={() => setStep(2)}
               >
                 {t('Continue to Next Step')}
                 <ArrowRight size={14} style={{ marginLeft: 6 }} />

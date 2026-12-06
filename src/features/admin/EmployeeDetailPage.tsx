@@ -30,11 +30,13 @@ import { can } from '../../stores/auth';
 import { Button, Badge, Skeleton, ErrorState } from '../../components/ui';
 import { QRCode } from '../../components/QRCode';
 import { RecordImage } from '../../components/ImageUpload';
+import { ProjectLogo, useProjectBranding } from '../../components/ProjectLogo';
+import { usePreferences } from '../../stores/preferences';
 import { OperationDialog } from '../../components/OperationDialog';
 import { DocumentUploadModal } from '../../components/DocumentUploadModal';
 import { DocumentEditModal } from '../../components/DocumentEditModal';
 import { SignatureFooter } from '../../components/SignatureFooter';
-import { saveFile } from '../../platform/adapter';
+import { saveFile, printSection } from '../../platform/adapter';
 import type { Operation, Row } from '../../lib/types';
 import './employee-detail.css';
 
@@ -156,6 +158,12 @@ export default function EmployeeDetailPage() {
   });
 
   const employee = userQuery.data;
+  const selectedProjectId = usePreferences((state) => state.projectId);
+  const badgeProject =
+    employee?.projects?.find(({ project }) => project.id === selectedProjectId)?.project ??
+    employee?.projects?.[0]?.project;
+  const badgeBranding = useProjectBranding(badgeProject?.id);
+  const badgeProjectName = badgeBranding.data?.name ?? badgeProject?.name ?? '';
 
   if (userQuery.isLoading) {
     return (
@@ -190,13 +198,13 @@ export default function EmployeeDetailPage() {
     (o) => o.path === '/users/{id}/revoke-sessions' && o.method === 'post',
   );
 
-  const handlePrintBadge = () => {
+  const handlePrintBadge = async () => {
     if (!verificationUrl) return;
-    document.body.classList.add('print-badge-active');
-    window.print();
-    window.setTimeout(() => {
-      document.body.classList.remove('print-badge-active');
-    }, 500);
+    try {
+      await printSection('print-badge-active');
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
   };
 
   const docList = documentsQuery.data ?? [];
@@ -506,7 +514,10 @@ export default function EmployeeDetailPage() {
           <div className="employee-id-card-wrapper">
             <div className="employee-id-card" id="printable-employee-badge">
               <div className="id-card-header">
-                <span className="org-name">{t('Real Estate Property Management')}</span>
+                {badgeProject && (
+                  <ProjectLogo projectId={badgeProject.id} name={badgeProjectName} />
+                )}
+                <span className="org-name">{badgeProjectName || t('System user')}</span>
                 <span className="card-type">{t('Official System User Pass')}</span>
               </div>
 

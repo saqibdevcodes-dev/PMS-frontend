@@ -36,6 +36,8 @@ import { OperationDialog } from '../../components/OperationDialog';
 import './project-detail.css';
 import { ProjectLogo } from '../../components/ProjectLogo';
 import { PlotCapacityNotice } from '../../components/PlotCapacityNotice';
+import { ProjectLandUse } from '../../components/ProjectLandUse';
+import { DeleteProject } from '../../components/DeleteProject';
 
 export function ProjectDetail({ record, onClose }: { record: Row; onClose: () => void }) {
   useLocale();
@@ -213,108 +215,119 @@ export function ProjectDetail({ record, onClose }: { record: Row; onClose: () =>
                   )}
                 </header>
                 {step === 0 && (
-                  <div className="project-overview-content">
+                  <>
+                    <ProjectLandUse projectId={String(record.id)} />
                     <div className="project-info-card">
-                      <dl className="project-facts">
-                        <div>
-                          <Hash size={18} />
-                          <div>
-                            <dt>{t('Project code')}</dt>
-                            <dd>
-                              <span className="project-code-pill">
-                                {String(detail.code ?? '—')}
-                              </span>
-                            </dd>
-                          </div>
-                        </div>
-                        <div>
-                          <MapPin size={18} />
-                          <div>
-                            <dt>{t('Location')}</dt>
-                            <dd className={!detail.location ? 'project-missing-value' : undefined}>
-                              {String(detail.location || t('Not added yet'))}
-                            </dd>
-                          </div>
-                        </div>
-                        <div>
-                          <Coins size={18} />
-                          <div>
-                            <dt>{t('Currency')}</dt>
-                            <dd>{String(detail.currency ?? '—')}</dd>
-                          </div>
-                        </div>
-                        <div>
-                          <Clock3 size={18} />
-                          <div>
-                            <dt>{t('Timezone')}</dt>
-                            <dd>{String(detail.timezone ?? '—')}</dd>
-                          </div>
-                        </div>
-                      </dl>
+                      <h3>{t('Project seller / landowner')}</h3>
+                      <p>{String(row(detail.defaultSeller).name ?? t('No default seller'))}</p>
+                      <p>{String(row(detail.defaultSeller).phone ?? '')}</p>
+                      <DeleteProject projectId={String(record.id)} onDeleted={onClose} />
                     </div>
-                    <div className="project-overview-columns">
-                      <section className="project-info-card">
-                        <h3>
-                          <FileText size={17} />
-                          {t('About this project')}
-                        </h3>
-                        <p
-                          className={
-                            !detail.description ? 'project-empty-copy' : 'project-description'
-                          }
-                        >
-                          {String(
-                            detail.description || t('Add a short description of your project.'),
-                          )}
-                        </p>
-                      </section>
-                      <section className="project-info-card">
-                        <h3>
-                          <Sparkles size={17} />
-                          {t('Features & amenities')}
-                        </h3>
-                        {features.length ? (
-                          <div className="project-amenities">
-                            {features.map((f) => (
-                              <span key={String(f)}>
-                                <CheckCircle2 size={13} />
-                                {t(String(f))}
-                              </span>
-                            ))}
+                    <div className="project-overview-content">
+                      <div className="project-info-card">
+                        <dl className="project-facts">
+                          <div>
+                            <Hash size={18} />
+                            <div>
+                              <dt>{t('Project code')}</dt>
+                              <dd>
+                                <span className="project-code-pill">
+                                  {String(detail.code ?? '—')}
+                                </span>
+                              </dd>
+                            </div>
                           </div>
-                        ) : (
-                          <p className="project-empty-copy">
-                            {t(
-                              'No amenities added yet. Add the facilities that make this project stand out.',
+                          <div>
+                            <MapPin size={18} />
+                            <div>
+                              <dt>{t('Location')}</dt>
+                              <dd
+                                className={!detail.location ? 'project-missing-value' : undefined}
+                              >
+                                {String(detail.location || t('Not added yet'))}
+                              </dd>
+                            </div>
+                          </div>
+                          <div>
+                            <Coins size={18} />
+                            <div>
+                              <dt>{t('Currency')}</dt>
+                              <dd>{String(detail.currency ?? '—')}</dd>
+                            </div>
+                          </div>
+                          <div>
+                            <Clock3 size={18} />
+                            <div>
+                              <dt>{t('Timezone')}</dt>
+                              <dd>{String(detail.timezone ?? '—')}</dd>
+                            </div>
+                          </div>
+                        </dl>
+                      </div>
+                      <div className="project-overview-columns">
+                        <section className="project-info-card">
+                          <h3>
+                            <FileText size={17} />
+                            {t('About this project')}
+                          </h3>
+                          <p
+                            className={
+                              !detail.description ? 'project-empty-copy' : 'project-description'
+                            }
+                          >
+                            {String(
+                              detail.description || t('Add a short description of your project.'),
                             )}
                           </p>
-                        )}
-                      </section>
+                        </section>
+                        <section className="project-info-card">
+                          <h3>
+                            <Sparkles size={17} />
+                            {t('Features & amenities')}
+                          </h3>
+                          {features.length ? (
+                            <div className="project-amenities">
+                              {features.map((f) => (
+                                <span key={String(f)}>
+                                  <CheckCircle2 size={13} />
+                                  {t(String(f))}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="project-empty-copy">
+                              {t(
+                                'No amenities added yet. Add the facilities that make this project stand out.',
+                              )}
+                            </p>
+                          )}
+                        </section>
+                      </div>
+                      {(photos.length > 0 || featurePhotos.length > 0) && (
+                        <section className="project-info-card project-photo-card">
+                          <h3>
+                            <Images size={17} />
+                            {t('Project photos')}
+                          </h3>
+                          <ProjectLogo
+                            logoId={detail.logoId ? String(detail.logoId) : null}
+                            name={String(detail.name)}
+                          />
+                          {photos.length > 0 && <DisplayValue name="photoIds" value={photos} />}
+                          {featurePhotos.length > 0 && (
+                            <div className="project-feature-photos">
+                              {featurePhotos.map((f) => (
+                                <figure key={String(f.feature)}>
+                                  <DisplayValue name="imageId" value={f.imageId} />
+                                  <figcaption>{t(String(f.feature))}</figcaption>
+                                </figure>
+                              ))}
+                            </div>
+                          )}
+                        </section>
+                      )}
                     </div>
-                    {(photos.length > 0 || featurePhotos.length > 0) && (
-                      <section className="project-info-card project-photo-card">
-                        <h3>
-                          <Images size={17} />
-                          {t('Project photos')}
-                        </h3>
-                        <ProjectLogo
-                          logoId={detail.logoId ? String(detail.logoId) : null}
-                          name={String(detail.name)}
-                        />
-                        {photos.length > 0 && <DisplayValue name="photoIds" value={photos} />}
-                        {featurePhotos.length > 0 && (
-                          <div className="project-feature-photos">
-                            {featurePhotos.map((f) => (
-                              <figure key={String(f.feature)}>
-                                <DisplayValue name="imageId" value={f.imageId} />
-                                <figcaption>{t(String(f.feature))}</figcaption>
-                              </figure>
-                            ))}
-                          </div>
-                        )}
-                      </section>
-                    )}
-                  </div>
+                  </>
                 )}
                 {step === 1 && (
                   <div className="project-settings-content">

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { t, useLocale } from '../lib/i18n';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -18,7 +18,6 @@ import { CsvImport } from './CsvImport';
 import { DataTable } from './DataTable';
 import { asRows } from '../lib/types';
 import { VerificationSummary, OwnershipParties } from './OwnershipVerification';
-import { usePreferences } from '../stores/preferences';
 import { PlotCapacityNotice } from './PlotCapacityNotice';
 export function OperationDialog({
   operation,
@@ -36,6 +35,13 @@ export function OperationDialog({
   onSuccess?: (value: unknown) => void;
 }) {
   useLocale();
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [review, setReview] = useState<Row | null>(null);
   const [draft, setDraft] = useState<Row>();
   function prepare(values: Row) {
@@ -45,6 +51,10 @@ export function OperationDialog({
   }
   const [key] = useState(() => crypto.randomUUID());
   const [done, setDone] = useState<unknown>();
+  const submitting = useRef(false);
+  const settingsMutation =
+    operation.path === '/projects/{projectId}' ||
+    operation.path === '/projects/{projectId}/settings';
   const [customerLoginEnabled, setCustomerLoginEnabled] = useState(false);
   const customerCreate = operation.method === 'post' && operation.path.endsWith('/customers');
   const bodySchema = operation.body ?? { type: 'object', properties: {} };
@@ -92,29 +102,25 @@ export function OperationDialog({
       api(
         resolvePath(operation.path, {
           ...(record?.id ? { id: record.id } : {}),
-          ...(operation.path === '/projects/{projectId}' && record?.id
+          ...((operation.path === '/projects/{projectId}' ||
+            operation.path === '/projects/{projectId}/settings') &&
+          record?.id
             ? { projectId: record.id }
-            : {}),
-          ...(operation.path === '/companies/{companyId}' && record?.id
-            ? { companyId: record.id }
             : {}),
         }),
         {
           method: operation.method.toUpperCase(),
           body: purchasePosting
             ? { expectedTotal: String(record?.total), expectedUpdatedAt: record?.updatedAt }
-            : operation.method === 'post' && operation.path === '/projects'
-              ? {
-                  ...body,
-                  ...(usePreferences.getState().companyId
-                    ? { companyId: usePreferences.getState().companyId }
-                    : {}),
-                }
-              : body,
+            : body,
           idempotencyKey: hasIdempotency ? key : undefined,
         },
       ),
     onSuccess: (data, body) => {
+      if (!mounted.current) {
+        void queryClient.invalidateQueries();
+        return;
+      }
       setDone(data ?? {});
       setCustomerLoginEnabled(customerCreate && Boolean(body.email));
       setDraft(undefined);
@@ -123,6 +129,9 @@ export function OperationDialog({
       void queryClient.invalidateQueries();
       onSuccess?.(data);
     },
+    onSettled: () => {
+      submitting.current = false;
+    },
   });
   const uncertain = mutation.error instanceof ApiError && mutation.error.status === 0;
   const values =
@@ -130,8 +139,21 @@ export function OperationDialog({
     (operation.method === 'patch' && record
       ? Object.fromEntries(
           Object.keys(bodySchema.properties ?? {})
-            .filter((k) => record[k] !== undefined)
-            .map((k) => [k, record[k]]),
+            .filter(
+              (k) =>
+                record[k] !== undefined ||
+                (k === 'seller' &&
+                  operation.path === '/projects/{projectId}' &&
+                  record.defaultSellerId !== undefined),
+            )
+            .map((k) => [
+              k,
+              k === 'seller' && record.defaultSellerId !== undefined
+                ? record.defaultSellerId
+                  ? { id: record.defaultSellerId }
+                  : null
+                : record[k],
+            ]),
         )
       : undefined);
   return (
@@ -307,7 +329,11 @@ export function OperationDialog({
                     : 'primary'
                 }
                 disabled={uncertain && !hasIdempotency}
-                onClick={() => mutation.mutate(confirmationOnly ? {} : review!)}
+                onClick={() => {
+                  if (settingsMutation && submitting.current) return;
+                  submitting.current = true;
+                  mutation.mutate(confirmationOnly ? {} : review!);
+                }}
               >
                 {uncertain
                   ? t('Retry the same request')

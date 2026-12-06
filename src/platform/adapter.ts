@@ -141,6 +141,14 @@ export async function print() {
   );
   return desktop ? desktop.print() : window.print();
 }
+export async function printSection(bodyClass: string) {
+  document.body.classList.add(bodyClass);
+  try {
+    await print();
+  } finally {
+    document.body.classList.remove(bodyClass);
+  }
+}
 export async function saveFile(url: string, name = 'document.pdf') {
   if (desktop) return desktop.saveFile(url, name);
   if (!mobile) {

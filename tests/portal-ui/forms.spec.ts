@@ -9,16 +9,6 @@ async function selectRecord(scope: Page | Locator, label: string, value: string)
   await chooseOption(scope.getByLabel(label, { exact: true }), value);
 }
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const company = {
-  id: id(8),
-  name: 'Etihad Property Holdings',
-  code: 'CMP-000001',
-  logoId: null,
-  address: 'Lahore',
-  phone: '',
-  email: '',
-  active: true,
-};
 const project = {
   id: id(1),
   name: 'Garden Homes',
@@ -32,7 +22,6 @@ const project = {
   _count: { units: 1, plans: 0 },
   currency: 'PKR',
   timezone: 'Asia/Karachi',
-  companyId: company.id,
 };
 const customer = { id: id(2), name: 'Ahmed Buyer', reference: 'CUST-001', phone: '03001234567' };
 const unit = {
@@ -88,10 +77,9 @@ async function setup(
     ...project,
     ...(options.gallery ? { photoId: id(60), photoIds: [60, 61, 62, 63, 64].map(id) } : {}),
   };
-  let currentCompany = { ...company };
   let currentUnit = {
     ...unit,
-    ...(options.gallery ? { photoId: id(65), photoIds: [65, 66, 67, 68, 69].map(id) } : {}),
+    ...(options.gallery ? { photoId: id(65), photoIds: Array.from({ length: 20 }, (_, index) => id(65 + index)) } : {}),
   };
   await page.route('**/api/v1/**', async (route) => {
     const req = route.request(),
@@ -151,8 +139,7 @@ async function setup(
             'settings.manage',
           ]),
         ].filter((permission) => admin || permission !== 'settings.manage'),
-        projects: [{ projectId: project.id, project: { companyId: company.id } }],
-        companies: [{ companyId: company.id, role: 'OWNER' }],
+        projects: [{ projectId: project.id }],
       };
     else if (path === '/images' && isWrite) {
       uploadCount++;
@@ -174,12 +161,7 @@ async function setup(
         expiresIn: 120,
         name: 'proof.png',
       };
-    else if (path === '/companies')
-      data = isWrite ? { id: id(89), ...writes.at(-1)?.body } : list([currentCompany]);
-    else if (path === '/companies/' + company.id) {
-      if (isWrite) currentCompany = { ...currentCompany, ...writes.at(-1)?.body };
-      data = currentCompany;
-    } else if (path === '/projects')
+    else if (path === '/projects')
       data = isWrite ? { id: id(90), ...writes.at(-1)?.body } : list([currentProject]);
     else if (path === '/projects/' + project.id) {
       if (isWrite) {
@@ -358,6 +340,8 @@ async function setup(
       data = isWrite ? { id: id(35), ...writes.at(-1)?.body } : list([]);
     else if (path.endsWith('/transfers') || path.endsWith('/possessions'))
       data = isWrite ? { id: id(36), ...writes.at(-1)?.body, status: 'PENDING' } : list([]);
+    else if (!isWrite && /\/(transfers|possessions)\/[^/]+$/.test(path))
+      data = { id: id(36), status: 'PENDING', charges: '0', buyer: customer, booking: { reference: 'BK-001', customer, owners: [{ share: '100', validTo: null, customer }], unit: { ...unit, project: { ...currentProject, logoId: null } } } };
     else data = list([]);
     await route.fulfill({
       status: 200,
@@ -472,75 +456,62 @@ for (const width of [1280, 390])
     await expect(page.getByRole('button', { name: 'Print voucher', exact: true })).toBeVisible();
   });
 
-test('company branding is created once and new projects use the selected company', async ({
-  page,
-}) => {
+test('projects own their branding and create without an organizational parent', async ({ page }) => {
   const { writes } = await setup(page);
-  await page.goto('/companies');
-  await page.getByRole('button', { name: 'Add company', exact: true }).click();
-  const companyDialog = page.getByRole('dialog', { name: 'Add company', exact: true });
-  await companyDialog.getByRole('textbox', { name: /^Name/ }).fill('Garden Holdings');
-  await companyDialog.getByLabel('Company logo', { exact: true }).setInputFiles(photo);
-  await expect(companyDialog.getByRole('img', { name: 'Company logo', exact: true })).toBeVisible();
-  expect(writes.find((write) => write.path === '/images')?.raw).toContain('COMPANY_LOGO');
-  await companyDialog.getByRole('button', { name: /Review changes|Continue/ }).click();
-  await companyDialog.getByRole('button', { name: 'Confirm & submit', exact: true }).click();
-  await expect
-    .poll(() => writes.find((write) => write.path === '/companies')?.body.logoId)
-    .toBe(id(20));
-
   await page.goto('/projects');
   await page.getByRole('button', { name: 'Add project', exact: true }).click();
   const d = page.getByRole('dialog', { name: 'Add project', exact: true });
-  await d.getByRole('textbox', { name: /^Name/ }).fill('Garden Extension');
+  await d.getByRole('textbox', { name: /^Name/ }).fill('Garden Project');
   await d.getByRole('textbox', { name: /^Location/ }).fill('Lahore');
-  await expect(d.getByLabel('Project logo', { exact: true })).toHaveCount(0);
+  await d.getByRole('spinbutton', { name: /^Planned plots/ }).fill('100');
+  await d.getByRole('textbox', { name: /^Total plot area/ }).fill('500');
+  await d.getByLabel('Project logo', { exact: true }).setInputFiles(photo);
+  await expect(d.getByRole('img', { name: 'Project logo', exact: true })).toBeVisible();
+  expect(writes.find((write) => write.path === '/images')?.raw).toContain('PROJECT_LOGO');
   await d.getByRole('button', { name: /Review changes|Continue/ }).click();
   await d.getByRole('button', { name: 'Confirm & submit', exact: true }).click();
-  await expect
-    .poll(() => writes.find((w) => w.path === '/projects')?.body.companyId)
-    .toBe(company.id);
-  expect(writes.find((w) => w.path === '/projects')?.body).not.toHaveProperty('logoId');
+  await expect.poll(() => writes.find((write) => write.path === '/projects')?.body.logoId).toBe(id(20));
+  expect(writes.find((write) => write.path === '/projects')?.body).not.toHaveProperty('companyId');
 });
 for (const width of [1280, 390])
-  test(`company branding settings replace, cancel and remove a logo at ${width}px`, async ({
+  test(`project branding settings replace, cancel and remove a logo at ${width}px`, async ({
     page,
   }) => {
     const { writes } = await setup(page);
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/settings');
     const card = page.locator('.project-branding-card');
-    await expect(card.getByRole('heading', { name: 'Company branding' })).toBeVisible();
-    await card.getByLabel('Company logo', { exact: true }).setInputFiles(photo);
-    await card.getByRole('button', { name: 'Save company logo' }).click();
+    await expect(card.getByRole('heading', { name: 'Project branding' })).toBeVisible();
+    await card.getByLabel('Project logo', { exact: true }).setInputFiles(photo);
+    await card.getByRole('button', { name: 'Save project logo' }).click();
     await expect
-      .poll(() => writes.filter((w) => w.path === '/companies/' + company.id).at(-1)?.body.logoId)
+      .poll(() => writes.filter((w) => w.path === '/projects/' + project.id).at(-1)?.body.logoId)
       .toBe(id(20));
-    await expect(card.getByRole('button', { name: 'Save company logo' })).toBeDisabled();
+    await expect(card.getByRole('button', { name: 'Save project logo' })).toBeDisabled();
     await card
-      .getByLabel('Company logo', { exact: true })
+      .getByLabel('Project logo', { exact: true })
       .setInputFiles({ ...photo, name: 'replacement.png' });
     await card.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await expect(card.getByRole('button', { name: 'Save company logo' })).toBeDisabled();
+    await expect(card.getByRole('button', { name: 'Save project logo' })).toBeDisabled();
     await card
-      .getByLabel('Company logo', { exact: true })
+      .getByLabel('Project logo', { exact: true })
       .setInputFiles({ ...photo, name: 'replacement.png' });
-    await card.getByRole('button', { name: 'Save company logo' }).click();
+    await card.getByRole('button', { name: 'Save project logo' }).click();
     await expect
-      .poll(() => writes.filter((w) => w.path === '/companies/' + company.id).at(-1)?.body.logoId)
+      .poll(() => writes.filter((w) => w.path === '/projects/' + project.id).at(-1)?.body.logoId)
       .toBe(id(22));
-    await expect(card.getByRole('button', { name: 'Save company logo' })).toBeDisabled();
+    await expect(card.getByRole('button', { name: 'Save project logo' })).toBeDisabled();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
     await page.screenshot({
-      path: `test-results/portal/company-branding-${width}.png`,
+      path: `test-results/portal/project-branding-${width}.png`,
       fullPage: true,
     });
     await card.getByRole('button', { name: 'Remove photo', exact: true }).click();
-    await card.getByRole('button', { name: 'Save company logo' }).click();
+    await card.getByRole('button', { name: 'Save project logo' }).click();
     await expect
-      .poll(() => writes.filter((w) => w.path === '/companies/' + company.id).at(-1)?.body.logoId)
+      .poll(() => writes.filter((w) => w.path === '/projects/' + project.id).at(-1)?.body.logoId)
       .toBeNull();
   });
 test('project branding appears on a printable journal voucher', async ({ page }) => {
@@ -681,7 +652,7 @@ for (const width of [1280, 390]) {
       animations: 'disabled',
     });
     await d.getByRole('button', { name: 'Confirm & submit' }).click();
-    await expect(page.getByRole('dialog', { name: 'Request completed' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Transfer request', exact: true })).toBeVisible();
     const body = writes.find((w) => w.path.endsWith('/transfers'))!.body;
     expect(body).not.toHaveProperty('ndcId');
     expect(body.verification).toMatchObject({
@@ -758,7 +729,7 @@ for (const width of [1280, 390]) {
     await expect(customerDetail).toContainText('BK-001');
     await customerDetail.getByRole('link', { name: 'Property A-104', exact: true }).click();
     await expect(page.getByRole('dialog', { name: /A-104/ })).toBeVisible();
-    await page.goto('/customers');
+    await page.goto('/customers?view=table');
     await expect(page.locator('.portfolio-groups')).toContainText('All members3');
     await page.locator('.portfolio-groups').getByRole('button', { name: 'Installments' }).click();
     await expect(page.locator('tbody tr')).toHaveCount(1);
@@ -994,7 +965,7 @@ for (const width of [1280, 847, 390])
   }) => {
     await page.setViewportSize({ width, height: 844 });
     await setup(page, true, { customerCount: 10 });
-    await page.goto('/customers');
+    await page.goto('/customers?view=table');
     // Reproduce a table inside a bounded scrolling panel as well as mobile horizontal overflow.
     const scroll = page.locator('.table-scroll');
     await scroll.evaluate((element) => {
@@ -1417,6 +1388,8 @@ test('project creation uses a backend code, location and currency dropdowns', as
   await expect(dialog.getByLabel('Project code')).toHaveCount(0);
   await dialog.getByLabel('Name', { exact: false }).first().fill('Garden Homes');
   await dialog.getByLabel('Location').fill('Lahore');
+  await dialog.getByRole('spinbutton', { name: /^Planned plots/ }).fill('100');
+  await dialog.getByRole('textbox', { name: /^Total plot area/ }).fill('500');
   await chooseOption(dialog.getByLabel('Currency'), 'AED');
   await chooseOption(dialog.getByLabel('Timezone'), 'Asia/Dubai');
   await dialog.getByRole('button', { name: 'Review changes' }).click();
@@ -1624,7 +1597,7 @@ test('filters, the project switcher, report types and chart periods use searchab
   await page.goto('/reports');
   await page.getByLabel('Report', { exact: true }).click();
   await page.locator('.select-popover input').fill('ledger');
-  await expect(page.getByText('Financial statements', { exact: true })).toBeVisible();
+  await expect(page.getByText('Ledgers & books', { exact: true })).toBeVisible();
   await page.locator('[role=option][data-value=ledger]').click();
   await page.getByRole('button', { name: 'Apply filters' }).click();
   await expect(page).toHaveURL(/kind=ledger/);
@@ -1708,7 +1681,7 @@ test('project gallery accepts five photos, rejects excessive and duplicate batch
   const photos = [1, 2, 3, 4, 5, 6].map((n) => ({ ...photo, name: `photo-${n}.png` }));
   await picker.setInputFiles(photos);
   await expect(
-    d.getByText('Choose up to five photos. Remove a photo before adding more.'),
+    d.getByText('Choose up to 5 photos. Remove a photo before adding more.'),
   ).toBeVisible();
   expect(writes.filter((w) => w.path === '/images')).toHaveLength(0);
   const transfer = await page.evaluateHandle(
@@ -1740,6 +1713,8 @@ test('project gallery accepts five photos, rejects excessive and duplicate batch
   await d.getByRole('button', { name: 'Make cover', exact: true }).last().click();
   await d.getByLabel('Name', { exact: false }).first().fill('Five-photo project');
   await d.getByLabel('Location').fill('Lahore');
+  await d.getByRole('spinbutton', { name: /^Planned plots/ }).fill('100');
+  await d.getByRole('textbox', { name: /^Total plot area/ }).fill('500');
   await page.screenshot({ path: 'test-results/portal/five-photo-project.png', fullPage: true });
   await d.getByRole('button', { name: 'Review changes' }).click();
   await d.getByRole('button', { name: 'Confirm & submit' }).click();
@@ -1770,6 +1745,8 @@ test('gallery keeps successful uploads after a partial failure and allows retryi
   await expect(d.locator('.gallery-photo')).toHaveCount(3);
   await d.getByLabel('Name', { exact: false }).first().fill('Retry project');
   await d.getByLabel('Location').fill('Lahore');
+  await d.getByRole('spinbutton', { name: /^Planned plots/ }).fill('100');
+  await d.getByRole('textbox', { name: /^Total plot area/ }).fill('500');
   await d.getByRole('button', { name: 'Review changes' }).click();
   await d.getByRole('button', { name: 'Confirm & submit' }).click();
   await expect(d.getByText('Saved to your project')).toBeVisible();
@@ -1784,6 +1761,7 @@ for (const resource of ['project', 'property'] as const)
   test(`editing a ${resource} preserves its gallery, supports replacement, and can remove every photo`, async ({
     page,
   }) => {
+    const maximum = resource === 'property' ? 20 : 5;
     const { writes } = await setup(page, true, { gallery: true });
     await page.goto(resource === 'project' ? '/projects?view=table' : '/inventory?view=table');
     const title = resource === 'project' ? project.name : unit.number;
@@ -1792,7 +1770,7 @@ for (const resource of ['project', 'property'] as const)
       .getByRole('button', { name: title, exact: true })
       .click();
     let detail = page.getByRole('dialog');
-    await expect(detail.locator('.record-gallery img')).toHaveCount(5);
+    await expect(detail.locator('.record-gallery img')).toHaveCount(maximum);
     await detail
       .getByRole('button', {
         name: resource === 'project' ? 'Edit overview & features' : `Edit ${resource}`,
@@ -1800,14 +1778,14 @@ for (const resource of ['project', 'property'] as const)
       })
       .click();
     let edit = page.getByRole('dialog', { name: `Edit ${resource}`, exact: true });
-    await expect(edit.locator('.gallery-photo')).toHaveCount(5);
+    await expect(edit.locator('.gallery-photo')).toHaveCount(maximum);
     const picker = edit.getByLabel(resource === 'project' ? 'Project photos' : 'Property photos', {
       exact: true,
     });
     await expect(picker).toBeDisabled();
     await edit.getByRole('button', { name: 'Remove photo 1', exact: true }).click();
     await picker.setInputFiles({ ...photo, name: 'replacement.png' });
-    await expect(edit.locator('.gallery-photo')).toHaveCount(5);
+    await expect(edit.locator('.gallery-photo')).toHaveCount(maximum);
     await edit.getByRole('button', { name: 'Review changes' }).click();
     await edit.getByRole('button', { name: 'Confirm & submit' }).click();
     if (resource === 'project') {
@@ -1823,7 +1801,7 @@ for (const resource of ['project', 'property'] as const)
     if (resource === 'property')
       expect(upload.raw).toContain(`name="projectId"\r\n\r\n${project.id}\r\n`);
     expect(writes.find((w) => w.path === path)?.body.photoIds).toEqual(
-      [firstId + 1, firstId + 2, firstId + 3, firstId + 4, 20].map(id),
+      [...Array.from({ length: maximum - 1 }, (_, index) => firstId + index + 1), 20].map(id),
     );
     if (resource === 'project')
       await edit.getByRole('button', { name: 'Done', exact: true }).click();
@@ -1841,7 +1819,7 @@ for (const resource of ['project', 'property'] as const)
       })
       .click();
     edit = page.getByRole('dialog', { name: `Edit ${resource}`, exact: true });
-    for (let i = 0; i < 5; i++)
+    for (let i = 0; i < maximum; i++)
       await edit.getByRole('button', { name: 'Remove photo 1', exact: true }).click();
     await edit.getByRole('button', { name: 'Review changes' }).click();
     await edit.getByRole('button', { name: 'Confirm & submit' }).click();
@@ -1880,7 +1858,8 @@ for (const width of [1280, 390])
     await booking.press('ArrowDown');
     await expect(d.getByRole('option', { name: /BK-001/ })).toBeVisible();
     await d.locator('.select-popover input').press('Enter');
-    await expect(booking).toContainText('BK-001');
+    await expect(booking).toContainText('Property A-104');
+    await expect(booking).toContainText('Ahmed Buyer');
     await booking.click();
     await d.getByRole('button', { name: 'Clear selection', exact: true }).click();
     await expect(booking).toContainText('Select a record');
@@ -1896,11 +1875,10 @@ for (const width of [1280, 390])
   });
 
 for (const width of [1280, 390])
-  test(`company, project and property cards stay consistent at ${width}px`, async ({ page }) => {
+  test(`project and property cards stay consistent at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 950 });
     await setup(page, true, { gallery: true });
     for (const directory of [
-      { path: '/companies', name: company.name, slug: 'companies' },
       { path: '/projects', name: project.name, slug: 'projects' },
       { path: '/inventory', name: unit.number, slug: 'properties' },
     ]) {
@@ -2605,8 +2583,7 @@ test('Properties navigation shows only permitted children for finance staff', as
           email: 'finance@example.invalid',
           accountType: 'STAFF',
           permissions: ['finance.read', 'projects.read'],
-          projects: [{ projectId: project.id, project: { companyId: company.id } }],
-          companies: [{ companyId: company.id, role: 'STAFF' }],
+          projects: [{ projectId: project.id }],
         },
       },
     }),
@@ -2655,9 +2632,10 @@ for (const [width, theme] of [
       .first()
       .click();
     const dialog = page.getByRole('dialog', { name: 'New Property Purchase', exact: true });
-    await dialog.locator('select').first().selectOption(unit.id);
-    await dialog.getByPlaceholder('e.g. AGR-2026-LND-01 or FILE-889').fill('AGR-WORDS-1');
+    await dialog.getByText('Select from Project Inventory', { exact: true }).click();
+    await chooseOption(dialog.getByRole('combobox', { name: 'Choose Property from Inventory' }), unit.id);
     await dialog.getByRole('button', { name: 'Continue to Next Step', exact: true }).click();
+    await dialog.getByLabel('Agreement / File Reference', { exact: true }).fill('AGR-WORDS-1');
     await dialog.locator('select').first().selectOption(id(25));
     const price = dialog.getByRole('textbox', { name: 'Agreed Purchase Price', exact: false });
     await price.fill('125000.25');

@@ -1,3 +1,4 @@
+import { printSection } from '../../platform/adapter';
 import { Money } from '../../components/Money';
 import { useVerificationLink } from '../../lib/verification-link';
 import { useState } from 'react';
@@ -49,7 +50,7 @@ interface CustomerDetail {
   reference?: string | null;
   project?: {
     name: string;
-    company?: { name: string; logoId?: string | null } | null;
+    logoId?: string | null;
   } | null;
   name: string;
   fatherName?: string | null;
@@ -226,21 +227,21 @@ export default function CustomerDetailPage() {
   };
 
   // Print Handlers
-  const handlePrintBadge = () => {
+  const handlePrintBadge = async () => {
     if (!verificationUrl) return;
-    document.body.classList.add('print-customer-badge-active');
-    window.print();
-    window.setTimeout(() => {
-      document.body.classList.remove('print-customer-badge-active');
-    }, 500);
+    try {
+      await printSection('print-customer-badge-active');
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
   };
 
-  const handlePrintStatement = () => {
-    document.body.classList.add('print-customer-statement-active');
-    window.print();
-    window.setTimeout(() => {
-      document.body.classList.remove('print-customer-statement-active');
-    }, 500);
+  const handlePrintStatement = async () => {
+    try {
+      await printSection('print-customer-statement-active');
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
   };
 
   if (customerQuery.isLoading) {

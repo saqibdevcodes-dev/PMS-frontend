@@ -1,3 +1,6 @@
+import { errorMessage } from '../../lib/error-messages';
+import { toast } from 'sonner';
+import { printSection } from '../../platform/adapter';
 import { useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useCustomerDirectory } from '../../hooks/use-customer-directory';
@@ -68,13 +71,13 @@ export default function MemberQrPage() {
     );
   };
 
-  const handlePrintBadge = () => {
+  const handlePrintBadge = async () => {
     if (!selectedMember || !verificationUrl) return;
-    document.body.classList.add('print-customer-badge-active');
-    window.print();
-    window.setTimeout(() => {
-      document.body.classList.remove('print-customer-badge-active');
-    }, 500);
+    try {
+      await printSection('print-customer-badge-active');
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
   };
 
   return (

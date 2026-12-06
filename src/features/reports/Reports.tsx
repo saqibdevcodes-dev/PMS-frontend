@@ -1,4 +1,6 @@
 import { Money } from '../../components/Money';
+import { toast } from 'sonner';
+import { errorMessage } from '../../lib/error-messages';
 import { t, useLocale } from '../../lib/i18n';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -195,7 +197,10 @@ export default function Reports() {
           can('reports.export') ? (
             <>
               {query.data?.statement && (
-                <Button variant="secondary" onClick={() => void print()}>
+                <Button
+                  variant="secondary"
+                  onClick={() => void print().catch((error) => toast.error(errorMessage(error)))}
+                >
                   <Printer size={16} />
                   {t('Print')}
                 </Button>

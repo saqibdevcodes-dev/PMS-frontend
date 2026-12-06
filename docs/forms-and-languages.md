@@ -52,3 +52,7 @@ npm run test:unit
 ```
 
 The browser suite includes uploads, conditional validation, role help, booking steps, document names, language switching, draft preservation, mobile RTL and the existing customer portal. It intercepts all API calls and starts only a frontend preview. Backend unit/regression tests run PostgreSQL in memory with PGlite, with storage and other external integrations mocked. They do not start Docker or alter a local/hosted application database. The separate infrastructure integration suite needs its configured PostgreSQL, Redis and object storage and is not part of these isolated checks.
+
+## Project-only settings
+
+Staff select an assigned project directly. Settings groups that project's details, contact information, logo and payment/clearance rules, with personal language preference separate. Logo uploads use PROJECT_LOGO. Existing persisted preferences retain the selected project and personal choices while dropping obsolete organization state. Update the backend schema/API and worker together with this frontend; see [project-only operation](../../BE/docs/projects-only.md).

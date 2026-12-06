@@ -18,6 +18,9 @@ import { BrandedLoader, Button, EmptyState } from '../components/ui';
 const Shell = lazy(() => import('../components/layout/Shell'));
 const AuthPage = lazy(() => import('../features/auth/AuthPage'));
 const Dashboard = lazy(() => import('../features/dashboard/Dashboard'));
+const TransferForm = lazy(() => import('../features/forms/TransferForm'));
+const PlotAllotmentForm = lazy(() => import('../features/forms/PlotAllotmentForm'));
+const PossessionForm = lazy(() => import('../features/forms/PossessionForm'));
 const PropertyLifecycleHub = lazy(() => import('../features/lifecycle/PropertyLifecycleHub'));
 const PropertyExpensesPage = lazy(() => import('../features/expenses/PropertyExpensesPage'));
 const ResourcePage = lazy(() => import('../features/resources/ResourcePage'));
@@ -99,9 +102,15 @@ function AppRoutes() {
         >
           <Route index element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/forms/transfer" element={<TransferForm />} />
+          <Route path="/forms/plot-allotment" element={<PlotAllotmentForm />} />
+          <Route path="/forms/possession" element={<PossessionForm />} />
           <Route path="/property-lifecycle" element={<PropertyLifecycleHub />} />
           {/* The standalone purchase page is hidden; acquisition remains in Property Lifecycle. */}
-          <Route path="/property-purchases" element={<Navigate to="/property-lifecycle" replace />} />
+          <Route
+            path="/property-purchases"
+            element={<Navigate to="/property-lifecycle" replace />}
+          />
           <Route path="/expenses" element={<PropertyExpensesPage />} />
           <Route path="/bookings/new" element={<BookingWizard />} />
           <Route path="/payment-plans" element={<PaymentPlans />} />

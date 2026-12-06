@@ -14,6 +14,7 @@ import { PageHeading, Button, ErrorState } from '../../components/ui';
 import { DataTable } from '../../components/DataTable';
 import { OperationDialog } from '../../components/OperationDialog';
 import { SignatureFooter } from '../../components/SignatureFooter';
+import { ProjectLogo, useProjectBranding } from '../../components/ProjectLogo';
 import {
   platform,
   enablePush,
@@ -31,6 +32,10 @@ export default function Profile({
   useLocale();
   const user = useAuth((s) => s.user)!;
   const preferences = usePreferences();
+  const printProjectId =
+    user.projects?.find((project) => project.projectId === preferences.projectId)?.projectId ??
+    user.projects?.[0]?.projectId;
+  const printBranding = useProjectBranding(printProjectId);
   const [action, setAction] = useState<{
     operation: Operation;
     title: string;
@@ -70,6 +75,12 @@ export default function Profile({
   });
   return (
     <>
+      {printProjectId && (
+        <header className="project-print-header">
+          <ProjectLogo projectId={printProjectId} />
+          <h2>{printBranding.data?.name ?? ''}</h2>
+        </header>
+      )}
       <PageHeading
         eyebrow={t('Your account')}
         title={t('Profile & security')}
