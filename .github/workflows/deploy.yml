@@ -31,7 +31,7 @@ jobs:
       - run: npm run build
       - name: Identify this release
         run: printf '{"commit":"%s"}\n' "$GITHUB_SHA" > dist/version.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: frontend-dist
           path: dist/
