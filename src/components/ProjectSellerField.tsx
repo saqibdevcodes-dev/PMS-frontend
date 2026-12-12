@@ -23,7 +23,7 @@ export function ProjectSellerField({ name, disabled }: { name: string; disabled?
       <legend>{t('Project seller / landowner')}</legend>
       <p className="muted">
         {t(
-          'Choose the seller of this project’s land. New property acquisitions will use this seller by default.',
+          'Choose the seller of this project’s land. New purchases use this seller by default.',
         )}
       </p>
       <div className="form-field">

@@ -11,7 +11,6 @@ import {
   CircleDollarSign,
   CalendarDays,
   ArrowRight,
-  Plus,
   RefreshCw,
   Clock3,
   ShieldCheck,
@@ -25,17 +24,35 @@ import { date, humanize, calendarDay, moneyWithWords } from '../../lib/format';
 import { Button, PageHeading, EmptyState, ErrorState, Skeleton, Modal } from '../../components/ui';
 import { DataTable } from '../../components/DataTable';
 import { Select } from '../../components/Select';
-import { ProjectRequired, Unauthorized } from '../resources/ResourcePage';
+import { ProjectRequired } from '../resources/ResourcePage';
 import { chartColors as colors } from '../../lib/chart-colors';
 import { BrandLogo } from '../../components/BrandLogo';
 import { InstallmentCalendar } from './InstallmentCalendar';
 import { PropertyDealProfitability } from './PropertyDealProfitability';
+import { workflowShortcuts } from '../../lib/navigation';
 import { ProjectLandUse } from '../../components/ProjectLandUse';
 const CollectionChart = lazy(() =>
   import('./Charts').then((m) => ({ default: m.CollectionChart })),
 );
 const InventoryChart = lazy(() => import('./Charts').then((m) => ({ default: m.InventoryChart })));
 const AgeingChart = lazy(() => import('./Charts').then((m) => ({ default: m.AgeingChart })));
+function DashboardShortcuts() {
+  const actions = workflowShortcuts();
+  if (!actions.length) return null;
+  return (
+    <nav className="dashboard-shortcuts" aria-label={t('Quick actions')}>
+      {actions.map((action, index) => (
+        <Button key={action.to} variant={index === 0 ? 'primary' : 'secondary'} asChild>
+          <Link to={action.to}>
+            <action.icon size={16} aria-hidden />
+            {t(action.label)}
+          </Link>
+        </Button>
+      ))}
+    </nav>
+  );
+}
+
 export default function Dashboard() {
   useLocale();
   const projectId = usePreferences((s) => s.projectId);
@@ -56,6 +73,12 @@ export default function Dashboard() {
     queryKey: ['dashboard', projectId, phase],
     enabled: !!projectId && can('reports.read'),
     queryFn: ({ signal }) => api<Row>(root + '/dashboard' + queryString({ phase }), { signal }),
+  });
+  const expenseTotals = useQuery({
+    queryKey: ['expenses', projectId, 'dashboard-today'],
+    enabled: !!projectId && can('reports.read') && can('finance.read'),
+    queryFn: ({ signal }) =>
+      api<{ summary: { today: string } }>(root + '/expenses?limit=1', { signal }),
   });
   const drilldownQuery = useQuery<Row[]>({
     queryKey: ['dashboard-drilldown', projectId, drilldown],
@@ -122,22 +145,7 @@ export default function Dashboard() {
             <ArrowRight size={16} />
           </Link>
         </Button>
-        {(can('transfers.request') || can('transfers.approve') || can('documents.manage')) && (
-          <Button variant="secondary" asChild>
-            <Link to="/forms/transfer">{t('Transfer form')}</Link>
-          </Button>
-        )}
-        {(can('bookings.read') || can('documents.manage')) && (
-          <Button variant="secondary" asChild>
-            <Link to="/forms/plot-allotment">{t('Plot allotment letter')}</Link>
-          </Button>
-        )}
-        {(can('bookings.read') || can('documents.manage')) && (
-          <Button variant="secondary" asChild>
-            <Link to="/forms/possession">{t('Possession letter')}</Link>
-          </Button>
-        )}
-        <Unauthorized />
+        {projectId && <DashboardShortcuts />}
       </>
     );
   if (!projectId) return <ProjectRequired />;
@@ -193,7 +201,7 @@ export default function Dashboard() {
       tone: 'violet',
     },
     {
-      label: 'Verified collections',
+      label: 'Verified payments',
       value: <Money value={s.verifiedCollections} currency={currency} />,
       note: 'Cleared payments · all time',
       icon: Wallet,
@@ -201,13 +209,25 @@ export default function Dashboard() {
       tone: 'green',
     },
     {
-      label: 'Outstanding dues',
+      label: 'Pending receivables',
       value: <Money value={s.outstanding} currency={currency} />,
       note: t('{amount} overdue', { amount: moneyWithWords(s.overdue, currency) }),
       icon: CircleDollarSign,
       onClick: () => setDrilldown('receivables'),
       tone: 'amber',
     },
+    ...(expenseTotals.data
+      ? [
+          {
+            label: 'Expenses today',
+            value: <Money value={expenseTotals.data.summary.today} currency={currency} />,
+            note: t('View project expenses'),
+            icon: Wallet,
+            onClick: () => navigate('/expenses' + queryString({ from: to, to })),
+            tone: 'accent',
+          },
+        ]
+      : []),
   ];
   return (
     <div className="dashboard-page">
@@ -215,32 +235,12 @@ export default function Dashboard() {
         <BrandLogo variant="symbol" className="dashboard-emblem" decorative />
         <PageHeading
           eyebrow={t('{0} / MANAGEMENT OVERVIEW', { '0': projectName })}
-          title={t('Portfolio overview')}
+          title={t('Project overview')}
           description={t('Hello, {name}. Here is your project summary.', {
             name: user.name.split(' ')[0],
           })}
           actions={
             <>
-              {(can('bookings.read') || can('documents.manage')) && (
-                <Button variant="secondary" asChild>
-                  <Link to="/forms/possession">{t('Possession letter')}</Link>
-                </Button>
-              )}
-              {(can('bookings.read') || can('documents.manage')) && (
-                <Button variant="secondary" asChild>
-                  <Link to="/forms/plot-allotment">{t('Plot allotment letter')}</Link>
-                </Button>
-              )}
-              {(can('transfers.request') ||
-                can('transfers.approve') ||
-                can('documents.manage')) && (
-                <Button variant="secondary" asChild>
-                  <Link to="/forms/transfer">
-                    <CalendarDays size={16} />
-                    {t('Transfer form')}
-                  </Link>
-                </Button>
-              )}
               <Button
                 variant="secondary"
                 size="icon"
@@ -262,22 +262,15 @@ export default function Dashboard() {
                   {t('View reports')}
                 </Link>
               </Button>
-              {can('bookings.create') && (
-                <Button asChild>
-                  <Link to="/bookings/new">
-                    <Plus size={17} />
-                    {t('New booking')}
-                  </Link>
-                </Button>
-              )}
             </>
           }
         />
       </div>
+      <DashboardShortcuts />
       <div className="dashboard-context">
         <div>
           <span className="live-dot" />
-          <span>{t('Current portfolio position')}</span>
+          <span>{t('Property availability')}</span>
           <span className="context-divider" />
           <span>{date(new Date().toISOString())}</span>
         </div>
@@ -348,7 +341,7 @@ export default function Dashboard() {
               className="secondary-kpi-chip"
               onClick={() => navigate('/inventory?status=SOLD')}
             >
-              <span>{t('Sold Units')}:</span>
+              <span>{t('Sold properties')}:</span>
               <strong>{String(s.soldProperties ?? row(s.inventory).SOLD ?? 0)}</strong>
             </button>
 
@@ -381,7 +374,7 @@ export default function Dashboard() {
               className="secondary-kpi-chip chip-alert"
               onClick={() => setDrilldown('defaulters')}
             >
-              <span>{t('Payment Defaulters')}:</span>
+              <span>{t('Customers with overdue payments')}:</span>
               <strong>{String(s.defaulterCount ?? 0)}</strong>
             </button>
           </div>
@@ -391,11 +384,11 @@ export default function Dashboard() {
         <section className="panel chart-panel">
           <div className="panel-heading">
             <div>
-              <h2>{t('Collection activity')}</h2>
+              <h2>{t('Payments received')}</h2>
               <p>{t('Verified funds received during the selected period')}</p>
             </div>
             <Select
-              aria-label={t('Collection chart period')}
+              aria-label={t('Payment chart period')}
               value={days}
               onChange={(value) => setDays(Number(value))}
               options={[7, 30, 90].map((value) => ({
@@ -415,7 +408,7 @@ export default function Dashboard() {
             </strong>
             <span>
               <span className="legend-dot" style={{ background: 'var(--primary)' }} />
-              {t('Cleared collections')}
+              {t('Cleared payments')}
             </span>
           </div>
           {collections.isError ? (
@@ -433,7 +426,7 @@ export default function Dashboard() {
               {date(from)} — {date(to)}
             </span>
             <Link to="/reports?kind=collections">
-              {t('Explore collections')}
+              {t('View payments received')}
               <ArrowRight size={13} />
             </Link>
           </footer>
@@ -495,7 +488,7 @@ export default function Dashboard() {
         <section className="panel ageing-panel">
           <div className="panel-heading">
             <div>
-              <h2>{t('Outstanding dues ageing')}</h2>
+              <h2>{t('Receivables by due date')}</h2>
               <p>{t('Overdue balances by project-local due date')}</p>
             </div>
             <Button
@@ -533,9 +526,9 @@ export default function Dashboard() {
               type="button"
               className="ageing-metric-item"
               onClick={() => setDrilldown('defaulters')}
-              title={t('Click to view defaulters')}
+              title={t('View customers with overdue payments')}
             >
-              <span>{t('Payment defaulters')}</span>
+              <span>{t('Customers with overdue payments')}</span>
               <strong className="ageing-badge-defaulter">{String(s.defaulterCount ?? 0)}</strong>
             </button>
           </div>
@@ -547,7 +540,7 @@ export default function Dashboard() {
           ) : ageingData.length === 0 ? (
             <div className="ageing-empty-box">
               <ShieldCheck size={32} className="ageing-healthy-icon" />
-              <strong>{t('No overdue dues')}</strong>
+              <strong>{t('No overdue payments')}</strong>
               <p>{t('All customer payment obligations are on track.')}</p>
             </div>
           ) : (
@@ -653,10 +646,10 @@ export default function Dashboard() {
             drilldown === 'booked'
               ? t('Confirmed Bookings Breakdown')
               : drilldown === 'receivables'
-                ? t('Total Receivables & Outstanding Balances')
+                ? t('Total Receivables')
                 : drilldown === 'collections'
-                  ? t('Verified Payment Collections')
-                  : t('Payment Defaulters List')
+                  ? t('Verified Payments')
+                  : t('Customers with Overdue Payments')
           }
           description={t('Real-time drilldown from project ledger records')}
           wide

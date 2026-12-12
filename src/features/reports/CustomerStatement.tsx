@@ -40,9 +40,10 @@ export type AccountStatement = {
 export function CustomerStatement({ statement: s }: { statement: AccountStatement }) {
   const verificationUrl = useVerificationLink({ customer: s.customer.id ?? '' });
   const noteText = (note: string) => {
-    const balances = /^Overdue installments: (.+)\. Unallocated advance credit: (.+)\.$/.exec(note);
+    const balances =
+      /^Overdue installments: (.+)\. Un(?:allocated|adjusted) advance credit: (.+)\.$/.exec(note);
     return balances
-      ? t('Overdue installments: {overdue}. Unallocated advance credit: {advance}.', {
+      ? t('Overdue installments: {overdue}. Unadjusted advance credit: {advance}.', {
           overdue: balances[1],
           advance: balances[2],
         })
@@ -105,7 +106,7 @@ export function CustomerStatement({ statement: s }: { statement: AccountStatemen
               metric.emphasis ? 'statement-metric statement-metric-emphasis' : 'statement-metric'
             }
           >
-            <span>{t(metric.label)}</span>
+            <span>{t(metric.label === 'Scheduled balance' ? 'Remaining balance' : metric.label)}</span>
             <strong>
               <Money value={metric.amount} currency={s.project.currency} />
             </strong>

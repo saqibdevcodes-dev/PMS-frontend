@@ -1292,6 +1292,21 @@
             }
           ]
         },
+        "marlaSquareFeet": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "225",
+                "250",
+                "272.25"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "nonPlotAreas": {
           "maxItems": 100,
           "type": "array",
@@ -1306,6 +1321,18 @@
               "area": {
                 "type": "string",
                 "pattern": "^(0|[1-9]\\d{0,15})(\\.\\d{1,2})?$"
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "marla",
+                  "kanal",
+                  "sq ft",
+                  "sq yd",
+                  "sq m",
+                  "acre",
+                  "hectare"
+                ]
               }
             },
             "required": [
@@ -1693,6 +1720,21 @@
             }
           ]
         },
+        "marlaSquareFeet": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "225",
+                "250",
+                "272.25"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "nonPlotAreas": {
           "maxItems": 100,
           "type": "array",
@@ -1707,6 +1749,18 @@
               "area": {
                 "type": "string",
                 "pattern": "^(0|[1-9]\\d{0,15})(\\.\\d{1,2})?$"
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "marla",
+                  "kanal",
+                  "sq ft",
+                  "sq yd",
+                  "sq m",
+                  "acre",
+                  "hectare"
+                ]
               }
             },
             "required": [
@@ -6791,12 +6845,10 @@
           "pattern": "^(0|[1-9]\\d{0,15})(\\.\\d{1,2})?$"
         },
         "otherCosts": {
-          "default": "0",
           "type": "string",
           "pattern": "^(0|[1-9]\\d{0,15})(\\.\\d{1,2})?$"
         },
         "expenseItems": {
-          "default": [],
           "type": "array",
           "items": {
             "type": "object",
@@ -7089,12 +7141,10 @@
           "pattern": "^(0|[1-9]\\d{0,15})(\\.\\d{1,2})?$"
         },
         "otherCosts": {
-          "default": "0",
           "type": "string",
           "pattern": "^(0|[1-9]\\d{0,15})(\\.\\d{1,2})?$"
         },
         "expenseItems": {
-          "default": [],
           "type": "array",
           "items": {
             "type": "object",
@@ -7169,69 +7219,14 @@
     "id": "patch__projects__projectId_property_purchases__id_expenses",
     "path": "/projects/{projectId}/property-purchases/{id}/expenses",
     "method": "patch",
-    "summary": "Edit property acquisition expenses until the sale is confirmed",
+    "summary": "Historical acquisition expenses are read-only",
     "permission": "finance.post",
     "public": false,
     "body": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
-      "properties": {
-        "expenseItems": {
-          "default": [],
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
-              },
-              "category": {
-                "default": "Renovation & Building",
-                "type": "string"
-              },
-              "amount": {
-                "type": "string",
-                "pattern": "^(0|[1-9]\\d{0,15})(\\.\\d{1,2})?$"
-              }
-            },
-            "required": [
-              "name",
-              "amount"
-            ]
-          }
-        },
-        "taxes": {
-          "type": "string",
-          "pattern": "^(0|[1-9]\\d{0,15})(\\.\\d{1,2})?$"
-        },
-        "legalFees": {
-          "type": "string",
-          "pattern": "^(0|[1-9]\\d{0,15})(\\.\\d{1,2})?$"
-        },
-        "brokerage": {
-          "type": "string",
-          "pattern": "^(0|[1-9]\\d{0,15})(\\.\\d{1,2})?$"
-        },
-        "otherCosts": {
-          "type": "string",
-          "pattern": "^(0|[1-9]\\d{0,15})(\\.\\d{1,2})?$"
-        },
-        "notes": {
-          "type": "string",
-          "maxLength": 2000
-        },
-        "expectedUpdatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-        }
-      },
-      "additionalProperties": false
+      "properties": {},
+      "additionalProperties": {}
     },
     "parameters": [
       {
@@ -7640,6 +7635,174 @@
     "multipart": false
   },
   {
+    "id": "get__projects__projectId_expense_settings",
+    "path": "/projects/{projectId}/expense-settings",
+    "method": "get",
+    "summary": "Get project expense categories and cash and bank accounts",
+    "permission": "finance.read",
+    "public": false,
+    "parameters": [
+      {
+        "name": "projectId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    ],
+    "multipart": false
+  },
+  {
+    "id": "patch__projects__projectId_expense_settings",
+    "path": "/projects/{projectId}/expense-settings",
+    "method": "patch",
+    "summary": "Configure project expense categories and optional expense account mappings",
+    "permission": "settings.manage",
+    "public": false,
+    "body": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "categories": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 100
+              },
+              "appliesTo": {
+                "type": "string",
+                "enum": [
+                  "BOTH",
+                  "GENERAL",
+                  "PROPERTY"
+                ]
+              },
+              "accountId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "appliesTo",
+              "accountId"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "categories"
+      ],
+      "additionalProperties": false
+    },
+    "parameters": [
+      {
+        "name": "projectId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    ],
+    "multipart": false
+  },
+  {
+    "id": "get__projects__projectId_expense_history",
+    "path": "/projects/{projectId}/expense-history",
+    "method": "get",
+    "summary": "View historical purchase and sale expenses in their original records",
+    "permission": "finance.read",
+    "public": false,
+    "parameters": [
+      {
+        "name": "projectId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "default": 1,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "default": 25,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      {
+        "name": "sort",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "default": "desc",
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        }
+      },
+      {
+        "name": "source",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "PURCHASE",
+            "SALE"
+          ]
+        }
+      },
+      {
+        "name": "unitId",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      }
+    ],
+    "multipart": false
+  },
+  {
     "id": "get__projects__projectId_expenses",
     "path": "/projects/{projectId}/expenses",
     "method": "get",
@@ -7769,6 +7932,18 @@
         }
       },
       {
+        "name": "expenseType",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "GENERAL",
+            "PROPERTY"
+          ]
+        }
+      },
+      {
         "name": "treatment",
         "in": "query",
         "required": false,
@@ -7779,6 +7954,21 @@
             "CAPITALIZED"
           ]
         }
+      },
+      {
+        "name": "method",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "CASH",
+            "BANK_TRANSFER",
+            "CHEQUE",
+            "CARD",
+            "OTHER"
+          ]
+        }
       }
     ],
     "multipart": false
@@ -7787,13 +7977,43 @@
     "id": "post__projects__projectId_expenses",
     "path": "/projects/{projectId}/expenses",
     "method": "post",
-    "summary": "Post an independent expense with an optional property or purchase link",
+    "summary": "Post a project expense; Idempotency-Key required for typed expenses",
     "permission": "finance.post",
     "public": false,
     "body": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "properties": {
+        "expenseType": {
+          "type": "string",
+          "enum": [
+            "GENERAL",
+            "PROPERTY"
+          ]
+        },
+        "paidTo": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "documentId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "purchaseId": {
           "anyOf": [
             {
@@ -7863,9 +8083,18 @@
           "pattern": "^(0|[1-9]\\d{0,15})(\\.\\d{1,2})?$"
         },
         "incurredAt": {
-          "type": "string",
-          "format": "date-time",
-          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            }
+          ]
         },
         "method": {
           "type": "string",
@@ -7890,7 +8119,6 @@
         }
       },
       "required": [
-        "expenseAccountId",
         "paymentAccountId",
         "category",
         "description",
@@ -7908,6 +8136,17 @@
         "schema": {
           "type": "string",
           "format": "uuid"
+        }
+      },
+      {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[\\w-]+$"
         }
       }
     ],
@@ -10235,6 +10474,86 @@
         }
       },
       {
+        "name": "unitId",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      },
+      {
+        "name": "expenseType",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "GENERAL",
+            "PROPERTY"
+          ]
+        }
+      },
+      {
+        "name": "category",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "maxLength": 100
+        }
+      },
+      {
+        "name": "method",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "CASH",
+            "BANK_TRANSFER",
+            "CHEQUE",
+            "CARD",
+            "OTHER"
+          ]
+        }
+      },
+      {
+        "name": "expenseStatus",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "ALL",
+            "POSTED",
+            "REVERSED"
+          ]
+        }
+      },
+      {
+        "name": "search",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      {
+        "name": "sort",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        }
+      },
+      {
         "name": "granularity",
         "in": "query",
         "required": false,
@@ -10357,6 +10676,51 @@
               "type": "string",
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "unitId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "expenseType": {
+              "type": "string",
+              "enum": [
+                "GENERAL",
+                "PROPERTY"
+              ]
+            },
+            "category": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "method": {
+              "type": "string",
+              "enum": [
+                "CASH",
+                "BANK_TRANSFER",
+                "CHEQUE",
+                "CARD",
+                "OTHER"
+              ]
+            },
+            "expenseStatus": {
+              "type": "string",
+              "enum": [
+                "ALL",
+                "POSTED",
+                "REVERSED"
+              ]
+            },
+            "search": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "sort": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
             },
             "granularity": {
               "type": "string",

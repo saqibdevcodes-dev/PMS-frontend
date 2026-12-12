@@ -16,7 +16,7 @@ import { api, queryString } from '../../lib/api';
 import { can } from '../../stores/auth';
 import { usePreferences } from '../../stores/preferences';
 import { asRows, type Page } from '../../lib/types';
-import { date, moneyWithWords } from '../../lib/format';
+import { date, installmentLabel, moneyWithWords } from '../../lib/format';
 import { t, useLocale } from '../../lib/i18n';
 import { Button, Modal, Skeleton, ErrorState } from '../../components/ui';
 import { Select } from '../../components/Select';
@@ -305,7 +305,7 @@ export function InstallmentCalendar() {
                             </>
                           )}
                           {' · '}
-                          {String(inst.label ?? `Installment ${inst.sequence ?? ''}`)}
+                          {installmentLabel(inst.label ?? `Installment ${inst.sequence ?? ''}`)}
                         </p>
                       </div>
 
@@ -340,16 +340,17 @@ export function InstallmentCalendar() {
                             <ArrowRight size={13} />
                           </Button>
                         )}
-                        {!isPaid && Boolean(inst.bookingId) && can('payments.create') && (
+                        {!isPaid && Boolean(inst.bookingId) &&
+                          can('payments.create') && can('payments.read') && (
                           <Button
                             size="small"
                             onClick={() => {
                               setSelectedDay(null);
-                              navigate(`/collections?bookingId=${String(inst.bookingId)}`);
+                              navigate(`/collections?bookingId=${String(inst.bookingId)}&create=1`);
                             }}
                           >
                             <CreditCard size={13} />
-                            {t('Collect')}
+                            {t('Receive payment')}
                           </Button>
                         )}
                       </div>

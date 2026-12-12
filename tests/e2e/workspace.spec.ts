@@ -214,7 +214,7 @@ test('reports produce a real downloadable export and documents accept a real upl
 }) => {
   await login(page);
   await page.goto('/reports?kind=inventory');
-  await expect(page.getByRole('heading', { name: 'Reporting center' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible();
   const download = page.waitForEvent('download', { timeout: 45000 });
   await page.getByRole('button', { name: 'Export PDF' }).click();
   expect((await download).suggestedFilename()).toMatch(/pdf/i);
@@ -262,13 +262,13 @@ test.skip('acquisition draft edits retain notes, post investment, list inventory
   await d.getByLabel('Agreement / File Reference').fill('BROWSER-DEED-' + Date.now());
   await d.getByRole('button', { name: 'Continue to Next Step' }).click();
   await d.getByLabel('Seller / Landowner').selectOption(fixture.vendorId);
-  await d.getByLabel('Agreed Purchase Price').fill('123456.78');
+  await d.getByLabel('Purchase price').fill('123456.78');
   await d.getByRole('button', { name: 'Continue to Next Step' }).click();
   await d.locator('textarea').fill('Keep this original agreement note');
   const created = page.waitForResponse(
     (r) => r.url().endsWith('/property-purchases') && r.request().method() === 'POST',
   );
-  await d.getByRole('button', { name: 'Save Draft Acquisition' }).click();
+  await d.getByRole('button', { name: 'Save Purchase Draft' }).click();
   const purchase = (await (await created).json()).data;
   expect(purchase.total).toBe('123456.78');
   await page.goto('/property-purchases?record=' + purchase.id);
@@ -278,7 +278,7 @@ test.skip('acquisition draft edits retain notes, post investment, list inventory
   await d.getByLabel('Acquisition brokerage').fill('0.22');
   await d.getByRole('button', { name: 'Continue to Next Step' }).click();
   await expect(d.locator('textarea')).toHaveValue('Keep this original agreement note');
-  await d.getByRole('button', { name: 'Update Draft Acquisition' }).click();
+  await d.getByRole('button', { name: 'Save Changes' }).click();
   await expect(d).toHaveCount(0);
   await page.goto('/property-purchases?record=' + purchase.id);
   await page.getByRole('button', { name: 'Post purchase', exact: true }).click();
@@ -289,7 +289,7 @@ test.skip('acquisition draft edits retain notes, post investment, list inventory
   await page.goto('/property-purchases?record=' + purchase.id);
   await page.getByRole('button', { name: 'List for sale', exact: true }).click();
   d = page.getByRole('dialog').last();
-  await d.getByLabel(/Asking price/).fill('150000.01');
+  await d.getByLabel(/Demand price/i).fill('150000.01');
   await submit(page);
   await page.goto('/property-purchases?record=' + purchase.id);
   await page.getByRole('button', { name: 'Void purchase', exact: true }).click();

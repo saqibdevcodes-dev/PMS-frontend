@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '../../lib/api';
-import { date, humanize } from '../../lib/format';
+import { date, humanize, installmentLabel } from '../../lib/format';
 import { useAuth } from '../../stores/auth';
 import { logout } from '../../hooks/use-auth';
 import { print, saveFile } from '../../platform/adapter';
@@ -340,7 +340,7 @@ function Overview() {
               <Metrics value={account} currency={account.project.currency} />
               <p className="portal-note">
                 {t(
-                  'Balances cover the full confirmed bookings, including joint ownership. Advance credit awaiting allocation:',
+                  'Balances cover the full confirmed bookings, including joint ownership. Unadjusted advance credit:',
                 )}{' '}
                 <Money value={account.advanceCredit} currency={account.project.currency} />.
               </p>
@@ -361,7 +361,7 @@ function Overview() {
                       <CalendarClock size={20} />
                     </div>
                     <div>
-                      <strong>{item.label}</strong>
+                      <strong>{installmentLabel(item.label)}</strong>
                       <p>
                         {item.projectName} · {item.reference}
                       </p>
@@ -381,7 +381,7 @@ function Overview() {
                 compact
                 title={t('No unpaid installments')}
                 description={t(
-                  'You have no scheduled amount outstanding on your confirmed bookings.',
+                  'Your confirmed bookings have no remaining scheduled payments.',
                 )}
               />
             )}
@@ -402,7 +402,7 @@ function Bookings() {
   return (
     <>
       <PageHeading
-        eyebrow={t('YOUR PORTFOLIO')}
+        eyebrow={t('YOUR PROPERTIES')}
         title={t('My properties')}
         description={t('Booking details for the properties linked to your account.')}
       />
@@ -568,7 +568,7 @@ function Installments({ bookingId }: { bookingId?: string }) {
                   <th>{t('Due date')}</th>
                   <th>{t('Scheduled')}</th>
                   <th>{t('Paid')}</th>
-                  <th>{t('Outstanding')}</th>
+                  <th>{t('Remaining balance')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -576,7 +576,7 @@ function Installments({ bookingId }: { bookingId?: string }) {
                   <tr key={i.id}>
                     <td>
                       <BookingLink booking={i.booking} />
-                      <small>{i.label}</small>
+                      <small>{installmentLabel(i.label)}</small>
                     </td>
                     <td>{date(i.dueDate.slice(0, 10))}</td>
                     <td>

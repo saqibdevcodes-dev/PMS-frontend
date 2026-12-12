@@ -23,7 +23,7 @@ import {
 import { api } from '../../lib/api';
 import { usePreferences } from '../../stores/preferences';
 import { date, moneyWithWords } from '../../lib/format';
-import { Button, Modal, Skeleton, EmptyState, ErrorState } from '../../components/ui';
+import { Button, SideSheet, Skeleton, EmptyState, ErrorState, SheetActions } from '../../components/ui';
 import './deal-profitability.css';
 
 interface DealExpenseItem {
@@ -164,8 +164,7 @@ export function PropertyDealProfitability() {
           <div>
             <h2>Property Purchase, Expense & Resale P&L Engine</h2>
             <p>
-              Lifecycle financial tracking: Buy rate from seller + Renovation/Direct expenses vs.
-              Buyer resale price, net profit & ROI margin.
+              Compare purchase costs, property expenses, sale prices and net profit.
             </p>
           </div>
         </div>
@@ -193,7 +192,7 @@ export function PropertyDealProfitability() {
 
           <Button variant="primary" size="small" onClick={() => navigate('/property-lifecycle')}>
             <Building2 size={14} />
-            <span>Property Lifecycle</span>
+            <span>Property Management</span>
           </Button>
         </div>
       </div>
@@ -202,7 +201,7 @@ export function PropertyDealProfitability() {
       <div className="deal-kpi-grid">
         <div className="deal-kpi-card">
           <div className="deal-kpi-label">
-            <span>Total Capital Invested</span>
+            <span>Total Investment</span>
             <Building2 size={15} color="var(--primary)" />
           </div>
           <div className="deal-kpi-val">
@@ -227,7 +226,7 @@ export function PropertyDealProfitability() {
             +<Money value={summary.totalExpenses} currency={currency} />
           </div>
           <div className="deal-kpi-sub">
-            <span>Taxes, legal, brokerage & site work</span>
+            <span>Taxes, legal fees, commission and site work</span>
           </div>
         </div>
 
@@ -256,7 +255,7 @@ export function PropertyDealProfitability() {
           </div>
           <div className="deal-kpi-sub">
             <span className="deal-margin-badge">+{summary.averageMarginPercent}% Avg Margin</span>
-            <span style={{ fontSize: '10px' }}>({summary.availableCount} in portfolio)</span>
+            <span style={{ fontSize: '10px' }}>({summary.availableCount} unsold)</span>
           </div>
         </div>
       </div>
@@ -283,7 +282,7 @@ export function PropertyDealProfitability() {
             className={`deal-tab-btn ${activeTab === 'AVAILABLE' ? 'active' : ''}`}
             onClick={() => setActiveTab('AVAILABLE')}
           >
-            In Portfolio ({summary.availableCount})
+            Unsold ({summary.availableCount})
           </button>
           <button
             type="button"
@@ -329,7 +328,7 @@ export function PropertyDealProfitability() {
               <tr>
                 <th>Property / Unit</th>
                 <th>Seller (Buy Origin)</th>
-                <th>Buy Price</th>
+                <th>Purchase Price</th>
                 <th>Incurred Expenses</th>
                 <th>Total Cost</th>
                 <th>Buyer (Resale)</th>
@@ -433,7 +432,7 @@ export function PropertyDealProfitability() {
                         </div>
                       ) : (
                         <span className="deal-unsold-tag">
-                          <Clock size={11} /> Unsold / In Portfolio
+                          <Clock size={11} /> Unsold
                         </span>
                       )}
                     </td>
@@ -536,12 +535,12 @@ export function PropertyDealProfitability() {
 
       {/* Deal P&L & Expense Breakdown Modal */}
       {inspectDeal && (
-        <Modal
+        <SideSheet size="extra-wide"
           open
           onOpenChange={(v) => !v && setInspectDeal(null)}
           title={`Property P&L & Expense Waterfall: ${inspectDeal.title}`}
-          description={`Purchase ref ${inspectDeal.reference} — Lifecycle breakdown from seller acquisition to resale`}
-          wide
+          description={`Purchase ref ${inspectDeal.reference} — Purchase, expenses and sale details`}
+
         >
           <div className="deal-modal-body">
             {/* 3-Stage Lifecycle Strip */}
@@ -560,7 +559,7 @@ export function PropertyDealProfitability() {
                   <Money value={inspectDeal.buyPrice} currency={currency} />
                 </div>
                 <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>
-                  Seller: <strong>{inspectDeal.seller?.name || 'Vendor'}</strong>
+                  Seller: <strong>{inspectDeal.seller?.name || '—'}</strong>
                   {inspectDeal.seller?.phone ? ` (${inspectDeal.seller.phone})` : ''}
                 </div>
                 <div style={{ fontSize: '10.5px', color: 'var(--muted)' }}>
@@ -619,7 +618,7 @@ export function PropertyDealProfitability() {
                   {inspectDeal.salePrice ? (
                     <Money value={inspectDeal.salePrice} currency={currency} />
                   ) : (
-                    'In Portfolio (Unsold)'
+                    'Unsold'
                   )}
                 </div>
                 <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>
@@ -724,7 +723,7 @@ export function PropertyDealProfitability() {
                       textTransform: 'uppercase',
                     }}
                   >
-                    Brokerage / Commission
+                    Dealer Commission
                   </div>
                   <div style={{ fontWeight: 650, fontSize: '13px' }}>
                     <Money value={inspectDeal.expenses.brokerage} currency={currency} />
@@ -777,7 +776,7 @@ export function PropertyDealProfitability() {
                         }}
                       >
                         <th style={{ padding: '6px 10px' }}>Category</th>
-                        <th style={{ padding: '6px 10px' }}>Description / Vendor</th>
+                        <th style={{ padding: '6px 10px' }}>Description / Supplier</th>
                         <th style={{ padding: '6px 10px', textAlign: 'right' }}>Amount</th>
                       </tr>
                     </thead>
@@ -812,11 +811,11 @@ export function PropertyDealProfitability() {
                   color: 'var(--text)',
                 }}
               >
-                Comprehensive Profit & Loss Waterfall
+                Deal Profit and Loss
               </h4>
 
               <div className="deal-pnl-row">
-                <span>1. Property Acquisition Buy Price (Seller)</span>
+                <span>1. Purchase Price</span>
                 <strong>
                   <Money value={inspectDeal.buyPrice} currency={currency} />
                 </strong>
@@ -830,7 +829,7 @@ export function PropertyDealProfitability() {
               </div>
 
               <div className="deal-pnl-row total-invested">
-                <span>Total Invested Capital (Cost Basis)</span>
+                <span>Total Investment Cost</span>
                 <strong>
                   <Money value={inspectDeal.totalCost} currency={currency} />
                 </strong>
@@ -838,7 +837,7 @@ export function PropertyDealProfitability() {
 
               {Number(inspectDeal.sellingBrokerage ?? 0) > 0 && (
                 <div className="deal-pnl-row">
-                  <span>{t('Sales brokerage fee')}</span>
+                  <span>{t('Sales dealer commission')}</span>
                   <strong>
                     +<Money value={inspectDeal.sellingBrokerage} currency={currency} />
                   </strong>
@@ -864,7 +863,7 @@ export function PropertyDealProfitability() {
               )}
 
               <div className="deal-pnl-row" style={{ marginTop: '8px' }}>
-                <span>3. Buyer Resale Sale Price</span>
+                <span>3. Sale Price</span>
                 <strong style={{ color: 'var(--primary)' }}>
                   {inspectDeal.salePrice ? (
                     <Money value={inspectDeal.salePrice} currency={currency} />
@@ -886,7 +885,7 @@ export function PropertyDealProfitability() {
                   {inspectDeal.netProfit
                     ? `${Number(inspectDeal.netProfit) >= 0 ? '+' : ''}${moneyWithWords(inspectDeal.netProfit, currency)}`
                     : inspectDeal.salePrice
-                      ? 'Pending collection'
+                      ? 'Pending recovery'
                       : 'Pending Resale'}
                 </strong>
               </div>
@@ -897,14 +896,15 @@ export function PropertyDealProfitability() {
                   {inspectDeal.profitMarginPercent
                     ? `+${inspectDeal.profitMarginPercent}%`
                     : inspectDeal.salePrice
-                      ? 'Pending collection'
+                      ? 'Pending recovery'
                       : 'Pending Resale'}
                 </strong>
               </div>
             </div>
 
             {/* Action Bar */}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+            <SheetActions>
+            <div className="dialog-actions">
               {inspectDeal.buyer?.bookingId && (
                 <Button
                   variant="secondary"
@@ -928,11 +928,12 @@ export function PropertyDealProfitability() {
                 }}
               >
                 <Eye size={13} />
-                <span>View Property Lifecycle</span>
+                <span>View Property Management</span>
               </Button>
             </div>
+            </SheetActions>
           </div>
-        </Modal>
+        </SideSheet>
       )}
     </div>
   );

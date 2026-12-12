@@ -11,7 +11,7 @@ import { row, type Row } from '../../lib/types';
 import { date, humanize } from '../../lib/format';
 import { usePreferences } from '../../stores/preferences';
 import { print } from '../../platform/adapter';
-import { Modal, Button, Badge, ErrorState, Skeleton } from '../../components/ui';
+import { SideSheet, Button, Badge, ErrorState, Skeleton } from '../../components/ui';
 export function Receipt({ id, onClose }: { id: string; onClose: () => void }) {
   useLocale();
   const { projectId, projectName: savedProjectName } = usePreferences();
@@ -23,7 +23,7 @@ export function Receipt({ id, onClose }: { id: string; onClose: () => void }) {
   });
   const payment = row(receipt.data?.payment);
   return (
-    <Modal
+    <SideSheet size="standard"
       open
       onOpenChange={(v) => !v && onClose()}
       title={t('Payment receipt')}
@@ -76,7 +76,7 @@ export function Receipt({ id, onClose }: { id: string; onClose: () => void }) {
             {Boolean(receipt.data?.reversedAt) && (
               <p className="field-error">
                 {t(
-                  'This receipt has been reversed and is no longer evidence of a cleared collection.',
+                  'This receipt was reversed and is no longer valid as proof of payment.',
                 )}
               </p>
             )}
@@ -94,6 +94,6 @@ export function Receipt({ id, onClose }: { id: string; onClose: () => void }) {
           </>
         )}
       </div>
-    </Modal>
+    </SideSheet>
   );
 }

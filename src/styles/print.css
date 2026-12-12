@@ -164,6 +164,7 @@
   .portal-drawer-overlay,
   .modal-overlay,
   .modal-header,
+  .side-sheet-footer,
   .page-actions,
   .table-toolbar,
   .table-options,
@@ -265,6 +266,12 @@
     border-radius: 0 !important;
     box-shadow: none !important;
     background: #fff !important;
+  }
+  .side-sheet:is(:has(.printable-receipt), :has(.property-file-sheet), :has(.journal-voucher-container)),
+  .side-sheet-body:is(:has(.printable-receipt), :has(.property-file-sheet), :has(.journal-voucher-container)) {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
   }
   .printable-receipt,
   .property-file-container,

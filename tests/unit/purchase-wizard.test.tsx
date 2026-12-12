@@ -86,7 +86,7 @@ it('starts with the project seller, creates only a new property and saves throug
   fireEvent.change(screen.getByLabelText('Agreement / File Reference'), {
     target: { value: 'AGR-42' },
   });
-  fireEvent.change(screen.getByLabelText(/Agreed Purchase Price/), { target: { value: '500000' } });
+  fireEvent.change(screen.getByLabelText(/Purchase price/i), { target: { value: '500000' } });
   const next = screen.getByRole('button', { name: 'Continue to Next Step' });
   await waitFor(() => expect((next as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(screen.getByRole('button', { name: '+ Add New Seller' }));
@@ -94,7 +94,7 @@ it('starts with the project seller, creates only a new property and saves throug
   fireEvent.click(screen.getAllByRole('button', { name: 'Cancel' })[0]!);
   await waitFor(() => expect((next as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(next);
-  expect(screen.getByRole('button', { name: 'Save Draft Acquisition' })).toBeDefined();
+  expect(screen.getByRole('button', { name: 'Save Purchase Draft' })).toBeDefined();
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect((screen.getByLabelText(/Property number/) as HTMLInputElement).value).toBe('LC-42');
   fireEvent.change(screen.getByLabelText(/Property area/), { target: { value: '6' } });
@@ -110,7 +110,7 @@ it('starts with the project seller, creates only a new property and saves throug
     ).toBe(false),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Continue to Next Step' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Save Draft Acquisition' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save Purchase Draft' }));
   await waitFor(() => {
     const saved = fetcher.mock.calls.find(([, init]) => init?.method === 'POST');
     expect(JSON.parse(String(saved?.[1]?.body))).toMatchObject({
@@ -141,6 +141,7 @@ it('loads saved draft expenses from the server before opening the edit form', as
     expenseItems: [
       { id: 'roof-1', name: 'Roof repairs', category: 'Renovation & Building', amount: '1250' },
     ],
+    status: 'DRAFT',
     notes: 'Saved draft',
   };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -166,15 +167,15 @@ it('loads saved draft expenses from the server before opening the edit form', as
       expect.any(Object),
     ),
   );
-  const expensesStep = await screen.findByRole('button', { name: /2\. Expenses & finish/ });
+  const expensesStep = await screen.findByRole('button', { name: /2\. Review purchase/ });
   fireEvent.click(expensesStep);
-  expect(screen.getByDisplayValue('Roof repairs')).toBeDefined();
-  expect((screen.getByDisplayValue('Roof repairs') as HTMLInputElement).disabled).toBe(true);
-  expect((screen.getByLabelText('Amount') as HTMLInputElement).disabled).toBe(true);
+  expect(screen.getByText(/Historical direct costs/)).toBeDefined();
+  expect(screen.queryByRole('button', { name: /Add expense/ })).toBeNull();
+  expect(screen.queryByLabelText('Amount')).toBeNull();
   expect(screen.getByDisplayValue('Saved draft')).toBeDefined();
 });
 
-it('edits posted expenses in the two-step form without changing locked purchase details', async () => {
+it('shows posted purchases as read-only if opened directly', async () => {
   const projectId = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
   const purchaseId = 'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb';
   const unitId = 'cccccccc-cccc-4ccc-cccc-cccccccccccc';
@@ -218,21 +219,8 @@ it('edits posted expenses in the two-step form without changing locked purchase 
       <PropertyPurchaseWizard record={{ id: purchaseId }} onClose={() => {}} />
     </QueryClientProvider>,
   );
-  const expenseStep = await screen.findByRole('button', { name: /2\. Expenses & finish/ });
-  expect((screen.getByLabelText(/Agreed Purchase Price/) as HTMLInputElement).disabled).toBe(true);
-  fireEvent.click(expenseStep);
-  expect(screen.getByDisplayValue('Roof repairs')).toBeDefined();
-  fireEvent.click(screen.getByRole('button', { name: 'Save expenses' }));
-  await waitFor(() => {
-    const call = fetcher.mock.calls.find(
-      ([url, init]) =>
-        url.endsWith(`/property-purchases/${purchaseId}/expenses`) && init?.method === 'PATCH',
-    );
-    expect(call).toBeDefined();
-    const payload = JSON.parse(String(call?.[1]?.body));
-    expect(payload.expenseItems).toEqual([
-      { id: 'roof-1', name: 'Roof repairs', category: 'Renovation & Building', amount: '1250.00' },
-    ]);
-    expect(payload.expectedUpdatedAt).toBe(purchase.updatedAt);
-  });
+  expect(
+    await screen.findByText('This purchase is read-only. Use Expenses to record new costs.'),
+  ).toBeDefined();
+  expect(screen.queryByRole('button', { name: /Save/ })).toBeNull();
 });

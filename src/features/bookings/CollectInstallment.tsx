@@ -5,11 +5,11 @@ import { useMutation } from '@tanstack/react-query';
 import { api, ApiError } from '../../lib/api';
 import { queryClient } from '../../lib/query';
 import { t, useLocale } from '../../lib/i18n';
-import { date } from '../../lib/format';
+import { date, installmentLabel } from '../../lib/format';
 import { type Row } from '../../lib/types';
 import { can } from '../../stores/auth';
 import { usePreferences } from '../../stores/preferences';
-import { Button, Modal, ModalClose, ErrorState, Badge } from '../../components/ui';
+import { Button, SideSheet, ModalClose, ErrorState, Badge, SheetActions } from '../../components/ui';
 import { Select } from '../../components/Select';
 import { RelationSelect } from '../../components/RelationSelect';
 import { ImageUpload } from '../../components/ImageUpload';
@@ -61,15 +61,16 @@ export default function CollectInstallment({
   );
   const uncertain = submit.error instanceof ApiError && submit.error.status === 0;
   return (
-    <Modal
+    <SideSheet size="standard"
       open
       title={t(submit.isSuccess ? 'Payment recorded' : 'Receive installment')}
       onOpenChange={(open) => !open && onClose()}
+      busy={submit.isPending}
       beforeClose={async () => !submit.isPending && (submit.isSuccess || (await confirmDiscard()))}
     >
       <div className="modal-body">
         <div className="installment-collection-summary">
-          <span>{String(installment.label)}</span>
+          <span>{installmentLabel(installment.label)}</span>
           <strong>
             <Money value={installment.outstanding} />
           </strong>
@@ -87,16 +88,18 @@ export default function CollectInstallment({
                   : 'Payment is pending verification. Another authorised staff member must clear it from Payments received.',
               )}
             </p>
-            <div className="form-footer">
-              <Button asChild variant="secondary">
-                <Link to={'/collections?bookingId=' + bookingId} onClick={onClose}>
-                  {t('View payment')}
-                </Link>
-              </Button>
-              <ModalClose asChild>
-                <Button>{t('Done')}</Button>
-              </ModalClose>
-            </div>
+            <SheetActions>
+              <div className="form-footer">
+                <Button asChild variant="secondary">
+                  <Link to={'/collections?bookingId=' + bookingId} onClick={onClose}>
+                    {t('View payment')}
+                  </Link>
+                </Button>
+                <ModalClose asChild>
+                  <Button>{t('Done')}</Button>
+                </ModalClose>
+              </div>
+            </SheetActions>
           </>
         ) : (
           <>
@@ -180,41 +183,43 @@ export default function CollectInstallment({
               </p>
             )}
             {submit.error && <ErrorState error={submit.error} />}
-            <div className="form-footer">
-              {review ? (
-                <Button
-                  variant="secondary"
-                  disabled={submit.isPending || uncertain}
-                  onClick={() => setReview(false)}
-                >
-                  {t('Back to details')}
-                </Button>
-              ) : (
-                <ModalClose asChild>
-                  <Button variant="secondary" disabled={submit.isPending}>
-                    {t('Cancel')}
+            <SheetActions>
+              <div className="form-footer">
+                {review ? (
+                  <Button
+                    variant="secondary"
+                    disabled={submit.isPending || uncertain}
+                    onClick={() => setReview(false)}
+                  >
+                    {t('Back to details')}
                   </Button>
-                </ModalClose>
-              )}
-              <Button
-                disabled={!valid || uploading}
-                busy={submit.isPending}
-                onClick={() => (review ? submit.mutate() : setReview(true))}
-              >
-                {t(
-                  uncertain
-                    ? 'Retry the same request'
-                    : !review
-                      ? 'Review payment'
-                      : method === 'CASH'
-                        ? 'Record & approve cash'
-                        : 'Record for verification',
+                ) : (
+                  <ModalClose asChild>
+                    <Button variant="secondary" disabled={submit.isPending}>
+                      {t('Cancel')}
+                    </Button>
+                  </ModalClose>
                 )}
-              </Button>
-            </div>
+                <Button
+                  disabled={!valid || uploading}
+                  busy={submit.isPending}
+                  onClick={() => (review ? submit.mutate() : setReview(true))}
+                >
+                  {t(
+                    uncertain
+                      ? 'Retry the same request'
+                      : !review
+                        ? 'Review payment'
+                        : method === 'CASH'
+                          ? 'Record & approve cash'
+                          : 'Record for verification',
+                  )}
+                </Button>
+              </div>
+            </SheetActions>
           </>
         )}
       </div>
-    </Modal>
+    </SideSheet>
   );
 }

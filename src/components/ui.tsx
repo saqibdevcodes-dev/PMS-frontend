@@ -2,12 +2,15 @@ import { t, useLocale } from '../lib/i18n';
 import { BrandLogo } from './BrandLogo';
 import {
   forwardRef,
+  createContext,
+  useContext,
   useEffect,
   useRef,
   useState,
   type ButtonHTMLAttributes,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
@@ -73,28 +76,81 @@ export function Badge({ value }: { value: unknown }) {
     </span>
   );
 }
-export function Modal({
-  open,
-  onOpenChange,
-  beforeClose,
-  title,
-  description,
-  children,
-  wide = false,
-  className,
-}: {
+type SheetSize = 'compact' | 'standard' | 'wide' | 'extra-wide' | 'full';
+type DialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   beforeClose?: () => boolean | Promise<boolean>;
+  busy?: boolean;
   title: string;
   description?: string;
   children: ReactNode;
   wide?: boolean;
   className?: string;
+};
+
+const SheetFooter = createContext<HTMLElement | null | undefined>(undefined);
+
+export function SheetActions({ children }: { children: ReactNode }) {
+  const footer = useContext(SheetFooter);
+  if (footer === undefined) return children;
+  return footer ? createPortal(children, footer) : null;
+}
+
+export function SheetProgress({ steps, current }: { steps: string[]; current: number }) {
+  return (
+    <ol className="sheet-progress">
+      {steps.map((step, index) => (
+        <li key={step} aria-current={index === current ? 'step' : undefined}>
+          <span>{index + 1}</span> {t(step)}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function SideSheet({
+  size = 'standard',
+  progress,
+  scrollKey,
+  ...props
+}: Omit<DialogProps, 'wide'> & {
+  size?: SheetSize;
+  progress?: ReactNode;
+  scrollKey?: string | number;
 }) {
+  return <Modal {...props} sheet={size} progress={progress} scrollKey={scrollKey} />;
+}
+
+export function Modal({
+  open,
+  onOpenChange,
+  beforeClose,
+  busy,
+  title,
+  description,
+  children,
+  wide = false,
+  className,
+  sheet,
+  progress,
+  scrollKey,
+}: DialogProps & { sheet?: SheetSize; progress?: ReactNode; scrollKey?: string | number }) {
   useLocale();
   const { contentRef, overlayRef, onCloseAutoFocus } = useModalLayer();
   const [closing, setClosing] = useState(false);
+  const [footer, setFooter] = useState<HTMLElement | null>(null);
+  const scrollBody = useRef<HTMLDivElement>(null);
+  const previousScrollKey = useRef(scrollKey);
+  useEffect(() => {
+    const body = scrollBody.current;
+    if (open && body) {
+      body.scrollTop = 0;
+      if (previousScrollKey.current !== scrollKey)
+        body.querySelector<HTMLElement>('[data-sheet-focus]')?.focus({ preventScroll: true });
+    }
+    previousScrollKey.current = scrollKey;
+  }, [open, scrollKey]);
   const closePending = useRef(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const mounted = useRef(false);
@@ -119,27 +175,28 @@ export function Modal({
       onOpenChange(true);
       return;
     }
-    if (closePending.current || !open) return;
+    if (closePending.current || !open || busy) return;
     closePending.current = true;
+    let accepted = false;
     try {
       // Keep the form mounted and visible while its discard prompt is open.
       if (beforeClose && !(await beforeClose())) return;
       if (!mounted.current) return;
+      accepted = true;
+      setClosing(true);
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         onOpenChange(false);
         return;
       }
-      setClosing(true);
       // Give Radix's 160ms exit animation time to finish before the caller
       // conditionally unmounts this component.
       closeTimer.current = setTimeout(() => {
-        onOpenChange(false);
-        setClosing(false);
-        closePending.current = false;
         closeTimer.current = undefined;
+        // A controlled close may commit after this callback returns.
+        onOpenChange(false);
       }, 180);
     } finally {
-      if (!closeTimer.current) closePending.current = false;
+      if (!accepted) closePending.current = false;
     }
   }
   return (
@@ -148,7 +205,9 @@ export function Modal({
         <Dialog.Overlay ref={overlayRef} className="modal-overlay" />
         <Dialog.Content
           ref={contentRef}
-          className={cn('modal', wide && 'modal-wide', className)}
+          className={cn('modal', wide && 'modal-wide', sheet && 'side-sheet', className)}
+          data-sheet-size={sheet}
+          onPointerDownOutside={sheet ? (event) => event.preventDefault() : undefined}
           onCloseAutoFocus={onCloseAutoFocus}
           {...(description ? {} : { 'aria-describedby': undefined })}
           onEscapeKeyDown={(event) => {
@@ -163,12 +222,22 @@ export function Modal({
               {description && <Dialog.Description>{t(description)}</Dialog.Description>}
             </div>
             <Dialog.Close asChild>
-              <Button variant="ghost" size="icon" aria-label={t('Close dialog')}>
+              <Button variant="ghost" size="icon" aria-label={t('Close dialog')} disabled={busy}>
                 <X size={19} />
               </Button>
             </Dialog.Close>
           </header>
-          {children}
+          {sheet ? (
+            <SheetFooter.Provider value={footer}>
+              {progress}
+              <div className="side-sheet-body" ref={scrollBody}>
+                {children}
+              </div>
+              <footer className="side-sheet-footer" ref={setFooter} />
+            </SheetFooter.Provider>
+          ) : (
+            <SheetFooter.Provider value={undefined}>{children}</SheetFooter.Provider>
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

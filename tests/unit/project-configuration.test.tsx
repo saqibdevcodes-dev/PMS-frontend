@@ -204,11 +204,55 @@ it('shows unconfigured land on the overview and opens a dedicated wastage editor
     ),
   );
   shell(<ProjectLandUse projectId={projectId} />);
-  expect(screen.getByText('Project wastage / non-plot areas')).toBeDefined();
+  expect(screen.getByRole('region', { name: 'Project land use' })).toBeDefined();
   const configure = await screen.findByRole('button', { name: 'Configure land & wastage' });
   await waitFor(() => expect((configure as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(configure);
-  expect(await screen.findByLabelText(/Purchased land area/)).toBeDefined();
-  expect(screen.getByText('Non-plot area (wastage)', { exact: true })).toBeDefined();
+  expect(await screen.findByLabelText(/Total project area/)).toBeDefined();
+  expect(screen.getByText('Wastage', { exact: true })).toBeDefined();
   expect(screen.queryByLabelText('Seller contact')).toBeNull();
+});
+
+it('previews mixed-unit wastage and submits an empty array when the last entry is removed', async () => {
+  const submit = vi.fn();
+  const { properties } = operation('patch', projectRoot).body!;
+  const keys = ['purchasedArea', 'plotAreaUnit', 'marlaSquareFeet', 'nonPlotAreas'];
+  shell(
+    <SchemaForm
+      schema={{
+        type: 'object',
+        properties: Object.fromEntries(keys.map((key) => [key, properties![key]!])),
+      }}
+      operationPath={projectRoot}
+      initial={{ purchasedArea: '100', plotAreaUnit: 'marla', nonPlotAreas: [] }}
+      onSubmit={submit}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Add wastage' }));
+  const unit = screen.getByRole('combobox', { name: 'Wastage unit' });
+  expect(unit.textContent).toContain('Marla');
+  fireEvent.click(unit);
+  fireEvent.click(await screen.findByRole('option', { name: 'Kanal' }));
+  fireEvent.change(screen.getByLabelText(/Wastage reason/), { target: { value: 'Roads' } });
+  fireEvent.change(screen.getByLabelText(/Wastage area/), { target: { value: '1.5' } });
+  expect(await screen.findByText('70.00 marla')).toBeDefined();
+  expect(screen.getByText('30.00%')).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
+  await waitFor(() =>
+    expect(submit).toHaveBeenLastCalledWith({
+      purchasedArea: '100',
+      plotAreaUnit: 'marla',
+      nonPlotAreas: [{ name: 'Roads', area: '1.5', unit: 'kanal' }],
+    }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Remove wastage 1' }));
+  expect(await screen.findByText('100.00 marla')).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
+  await waitFor(() =>
+    expect(submit).toHaveBeenLastCalledWith({
+      purchasedArea: '100',
+      plotAreaUnit: 'marla',
+      nonPlotAreas: [],
+    }),
+  );
 });

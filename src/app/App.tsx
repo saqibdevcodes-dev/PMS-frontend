@@ -8,6 +8,7 @@ import {
   Route,
   Navigate,
   Link,
+  useLocation,
 } from 'react-router-dom';
 import { useNavigationGuard } from '../hooks/use-unsaved';
 import { useInitializeAuth } from '../hooks/use-auth';
@@ -65,6 +66,7 @@ function AppRoutes() {
   useLocale();
   useInitializeAuth();
   useNavigationGuard();
+  const location = useLocation();
   const status = useAuth((s) => s.status);
   const user = useAuth((s) => s.user);
   if (status === 'initializing') return <BrandedLoader />;
@@ -109,7 +111,7 @@ function AppRoutes() {
           {/* The standalone purchase page is hidden; acquisition remains in Property Lifecycle. */}
           <Route
             path="/property-purchases"
-            element={<Navigate to="/property-lifecycle" replace />}
+            element={<Navigate to={{ pathname: "/property-lifecycle", search: location.search, hash: location.hash }} replace />}
           />
           <Route path="/expenses" element={<PropertyExpensesPage />} />
           <Route path="/bookings/new" element={<BookingWizard />} />
@@ -142,7 +144,7 @@ function AppRoutes() {
             path="*"
             element={
               <EmptyState
-                title={t("This page isn't in your portfolio")}
+                title={t("This page is unavailable")}
                 description={t('Check the address, or return to your overview.')}
                 action={
                   <Button asChild>

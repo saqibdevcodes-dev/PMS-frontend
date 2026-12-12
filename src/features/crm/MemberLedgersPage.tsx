@@ -138,7 +138,7 @@ export default function MemberLedgersPage() {
             {t('Customer Statement & Account Ledgers')}
           </h1>
           <p style={{ margin: '4px 0 0', fontSize: 14, color: 'var(--muted)' }}>
-            {t('All customer bookings, payment schedules, and verified records')}
+            {t('Customer bookings, installment plans and verified records')}
           </p>
         </div>
 

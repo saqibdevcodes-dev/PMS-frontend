@@ -10,8 +10,17 @@ import { queryClient } from '../lib/query';
 import { humanize, moneyFields, moneyWithWords } from '../lib/format';
 import { Money } from './Money';
 import { row, type Operation, type Row } from '../lib/types';
-import { Button, Modal, ModalClose, ErrorState, Badge } from './ui';
-import { SchemaForm } from './SchemaForm';
+import {
+  Button,
+  Modal,
+  ModalClose,
+  SideSheet,
+  SheetActions,
+  SheetProgress,
+  ErrorState,
+  Badge,
+} from './ui';
+import { SchemaForm, propertyAttachmentFields } from './SchemaForm';
 import { JobStatus } from './JobStatus';
 import { useUnsavedChanges, confirmDiscard } from '../hooks/use-unsaved';
 import { CsvImport } from './CsvImport';
@@ -19,6 +28,7 @@ import { DataTable } from './DataTable';
 import { asRows } from '../lib/types';
 import { VerificationSummary, OwnershipParties } from './OwnershipVerification';
 import { PlotCapacityNotice } from './PlotCapacityNotice';
+import { validationDetails } from '../lib/error-messages';
 export function OperationDialog({
   operation,
   title,
@@ -44,6 +54,7 @@ export function OperationDialog({
   }, []);
   const [review, setReview] = useState<Row | null>(null);
   const [draft, setDraft] = useState<Row>();
+  const [propertyStep, setPropertyStep] = useState<'details' | 'attachments'>('details');
   function prepare(values: Row) {
     mutation.reset();
     setDraft(values);
@@ -52,9 +63,6 @@ export function OperationDialog({
   const [key] = useState(() => crypto.randomUUID());
   const [done, setDone] = useState<unknown>();
   const submitting = useRef(false);
-  const settingsMutation =
-    operation.path === '/projects/{projectId}' ||
-    operation.path === '/projects/{projectId}/settings';
   const [customerLoginEnabled, setCustomerLoginEnabled] = useState(false);
   const customerCreate = operation.method === 'post' && operation.path.endsWith('/customers');
   const bodySchema = operation.body ?? { type: 'object', properties: {} };
@@ -67,6 +75,14 @@ export function OperationDialog({
       !bodySchema.allOf &&
       !bodySchema.$ref);
   const bookingConfirmation = operation.path.endsWith('/bookings/{id}/confirm');
+  const propertyForm =
+    /\/units(?:\/\{id\})?$/.test(operation.path) &&
+    (operation.method === 'post' || operation.method === 'patch');
+  const centered =
+    confirmationOnly ||
+    operation.method === 'delete' ||
+    /\/(?:reverse|void|cancel|lock|revoke-sessions)$/.test(operation.path);
+  const Dialog = centered ? Modal : SideSheet;
   const reviewValues = confirmationOnly
     ? Object.fromEntries(
         Object.entries({
@@ -77,10 +93,10 @@ export function OperationDialog({
             ? {
                 Seller: row(record?.vendor).name,
                 'Purchase price': moneyWithWords(record?.price),
-                'Non-recoverable acquisition taxes': moneyWithWords(record?.taxes),
-                'Acquisition legal fees': moneyWithWords(record?.legalFees),
-                'Acquisition brokerage': moneyWithWords(record?.brokerage),
-                'Other direct acquisition costs': moneyWithWords(record?.otherCosts),
+                'Non-recoverable purchase taxes': moneyWithWords(record?.taxes),
+                'Purchase legal fees': moneyWithWords(record?.legalFees),
+                'Dealer commission': moneyWithWords(record?.brokerage),
+                'Other direct purchase costs': moneyWithWords(record?.otherCosts),
               }
             : {}),
           Property: row(record?.unit).number,
@@ -95,7 +111,7 @@ export function OperationDialog({
         }).filter(([, value]) => value != null && value !== ''),
       )
     : (review ?? {});
-  useUnsavedChanges(Boolean(review) && !done);
+  useUnsavedChanges(Boolean(draft || review) && !done);
   const hasIdempotency = operation.parameters.some((p) => p.name === 'Idempotency-Key');
   const mutation = useMutation({
     mutationFn: (body: Row) =>
@@ -157,13 +173,15 @@ export function OperationDialog({
         )
       : undefined);
   return (
-    <Modal
+    <Dialog
       open
+      busy={mutation.isPending}
       onOpenChange={(open) => !open && onClose()}
       beforeClose={async () =>
         !mutation.isPending && (!!done || confirmationOnly || (await confirmDiscard()))
       }
       title={done ? t('Request completed') : title}
+      className={customerCreate ? 'customer-sheet' : undefined}
       description={
         done
           ? undefined
@@ -171,8 +189,25 @@ export function OperationDialog({
             ? t('Review the details below, then confirm.')
             : t('Complete the fields below, then review before saving.')
       }
-      wide={!customerCreate && !confirmationOnly}
-      className={customerCreate ? 'customer-dialog' : undefined}
+      {...(centered
+        ? {}
+        : {
+            size:
+              propertyForm ||
+              customerCreate ||
+              operation.path === '/projects' ||
+              Boolean(bodySchema.properties?.verification)
+                ? ('wide' as const)
+                : ('standard' as const),
+            scrollKey: done ? 'done' : review ? 'review' : propertyStep,
+            progress:
+              propertyForm && !done ? (
+                <SheetProgress
+                  steps={['Property details', 'Features & photos', 'Review']}
+                  current={review ? 2 : propertyStep === 'details' ? 0 : 1}
+                />
+              ) : undefined,
+          })}
     >
       <div className="modal-body">
         {operation.path.endsWith('/lock') && !done && (
@@ -185,7 +220,7 @@ export function OperationDialog({
         {purchasePosting && !done && (
           <p className="document-notice">
             {t(
-              'Posting records inventory and unpaid acquisition obligations. It does not pay the seller. Posted costs can only be corrected through a reversal.',
+              'Posting records the property in inventory and the amount owed to the seller. Make the seller payment separately. Reverse the entry to correct posted costs.',
             )}
           </p>
         )}
@@ -230,13 +265,17 @@ export function OperationDialog({
                 </Link>
               </Button>
             )}
-            <ModalClose asChild>
-              <Button variant="secondary">{t('Done')}</Button>
-            </ModalClose>
+            <SheetActions>
+              <div className="dialog-actions">
+                <ModalClose asChild>
+                  <Button variant="secondary">{t('Done')}</Button>
+                </ModalClose>
+              </div>
+            </SheetActions>
           </div>
         ) : review || confirmationOnly ? (
           <>
-            <div className="review-notice">
+            <div className="review-notice" tabIndex={-1} data-sheet-focus>
               <AlertTriangle size={20} />
               <div>
                 <strong>{t('Confirm this action')}</strong>
@@ -305,41 +344,53 @@ export function OperationDialog({
               <PlotCapacityNotice projectId={String(record.id)} />
             )}
             {mutation.error && <ErrorState error={mutation.error} />}
-            <div className="form-footer">
-              {confirmationOnly ? (
-                <ModalClose asChild>
-                  <Button variant="secondary" disabled={mutation.isPending}>
-                    {t('Cancel')}
+            <SheetActions>
+              <div className="form-footer">
+                {confirmationOnly ? (
+                  <ModalClose asChild>
+                    <Button variant="secondary" disabled={mutation.isPending}>
+                      {t('Cancel')}
+                    </Button>
+                  </ModalClose>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    disabled={mutation.isPending || uncertain}
+                    onClick={() => {
+                      if (
+                        propertyForm &&
+                        validationDetails(mutation.error).some(
+                          ({ path }) =>
+                            typeof path[0] === 'string' && !propertyAttachmentFields.has(path[0]),
+                        )
+                      )
+                        setPropertyStep('details');
+                      setReview(null);
+                    }}
+                  >
+                    {t('Back to details')}
                   </Button>
-                </ModalClose>
-              ) : (
+                )}
                 <Button
-                  variant="secondary"
-                  disabled={mutation.isPending || uncertain}
-                  onClick={() => setReview(null)}
+                  busy={mutation.isPending}
+                  variant={
+                    /reverse|cancel|delete|withdraw|lock|revoke/.test(operation.path)
+                      ? 'danger'
+                      : 'primary'
+                  }
+                  disabled={uncertain && !hasIdempotency}
+                  onClick={() => {
+                    if (submitting.current) return;
+                    submitting.current = true;
+                    mutation.mutate(confirmationOnly ? {} : review!);
+                  }}
                 >
-                  {t('Back to details')}
+                  {uncertain
+                    ? t('Retry the same request')
+                    : t(confirmationOnly ? title : 'Confirm & submit')}
                 </Button>
-              )}
-              <Button
-                busy={mutation.isPending}
-                variant={
-                  /reverse|cancel|delete|withdraw|lock|revoke/.test(operation.path)
-                    ? 'danger'
-                    : 'primary'
-                }
-                disabled={uncertain && !hasIdempotency}
-                onClick={() => {
-                  if (settingsMutation && submitting.current) return;
-                  submitting.current = true;
-                  mutation.mutate(confirmationOnly ? {} : review!);
-                }}
-              >
-                {uncertain
-                  ? t('Retry the same request')
-                  : t(confirmationOnly ? title : 'Confirm & submit')}
-              </Button>
-            </div>
+              </div>
+            </SheetActions>
             {uncertain && (
               <p className="muted">
                 {hasIdempotency
@@ -364,10 +415,13 @@ export function OperationDialog({
               entityId={record?.id}
               operationPath={operation.path}
               error={mutation.error}
+              propertyStep={propertyForm ? propertyStep : undefined}
+              onPropertyStep={propertyForm ? setPropertyStep : undefined}
+              dismissible={!centered}
             />
           </>
         )}
       </div>
-    </Modal>
+    </Dialog>
   );
 }

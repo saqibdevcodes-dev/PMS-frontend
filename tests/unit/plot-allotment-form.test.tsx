@@ -46,7 +46,7 @@ it('keeps repeated allottee and payment details consistent and prints without ch
     ['Applicant full name', 'Sara Khan'],
     ['Applicant CNIC', '35202-1234567-1'],
     ['Total plot price', 'PKR 12,000,000'],
-    ['Down payment received', 'PKR 2,000,000'],
+    ['Advance payment received', 'PKR 2,000,000'],
   ])
     fireEvent.change(screen.getByLabelText(label!), { target: { value } });
   expect(screen.getAllByText('Sara Khan')).toHaveLength(3);

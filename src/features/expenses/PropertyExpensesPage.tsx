@@ -1,427 +1,617 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+﻿import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Eye, Lock, Plus, RefreshCw, Save, Search, Trash2 } from 'lucide-react';
+import { Download, Plus, Search, Settings2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api, ApiError } from '../../lib/api';
+import { api } from '../../lib/api';
 import { allPages } from '../../lib/pages';
-import { exactMoney, moneyPayload } from '../../lib/exact-money';
-import { t, useLocale } from '../../lib/i18n';
-import { row, type Row } from '../../lib/types';
-import { usePreferences } from '../../stores/preferences';
-import { can } from '../../stores/auth';
+import { exportAndDownloadReport } from '../../lib/export-download';
+import { errorMessage } from '../../lib/error-messages';
+import { calendarDay, date } from '../../lib/format';
 import { queryClient } from '../../lib/query';
-import { useUnsavedChanges, confirmDiscard } from '../../hooks/use-unsaved';
+import { asRows, row, type Page, type Row } from '../../lib/types';
+import { saveFile } from '../../platform/adapter';
+import { can } from '../../stores/auth';
+import { usePreferences } from '../../stores/preferences';
 import { Money } from '../../components/Money';
-import { MoneyInput } from '../../components/MoneyInput';
-import { DataTable } from '../../components/DataTable';
+import { DataTable, DisplayValue } from '../../components/DataTable';
 import { Select } from '../../components/Select';
-import { Badge, Button, EmptyState, ErrorState, Modal, PageHeading } from '../../components/ui';
+import { confirmAction } from '../../components/ConfirmDialog';
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  SideSheet,
+  PageHeading,
+  SheetActions,
+  ModalClose,
+} from '../../components/ui';
 import { ProjectRequired, Unauthorized } from '../resources/ResourcePage';
+import { ExpenseCategoryForm, ExpenseField, ExpenseForm } from './ExpenseForms';
+import {
+  allOption,
+  expenseTypes,
+  paymentMethods,
+  rowOptions,
+  useExpenseOptions,
+  useExpenseSettings,
+} from './expense-options';
 import './property-expenses.css';
 
-type ExpenseItem = {
-  id: string;
-  name: string;
-  category: string;
-  amount: string;
+type ExpensePage = Page & { summary: Record<'total' | 'property' | 'general' | 'today', string> };
+const cards = [
+  ['total', 'Total expenses'],
+  ['property', 'Property expenses'],
+  ['general', 'General expenses'],
+  ['today', 'Today’s expenses'],
+] as const;
+const columns = [
+  'reference',
+  'incurredAt',
+  'category',
+  'description',
+  'expenseType',
+  'project',
+  'unit',
+  'paidTo',
+  'amount',
+  'method',
+  'status',
+];
+const columnLabels = {
+  reference: 'Expense reference',
+  incurredAt: 'Expense date',
+  category: 'Category',
+  expenseType: 'Expense type',
+  project: 'Project',
+  unit: 'Property',
+  paidTo: 'Paid to',
+  method: 'Payment method',
 };
 
-function expenseItems(record: Row): ExpenseItem[] {
-  if (!Array.isArray(record.expenseItems)) return [];
-  return record.expenseItems.map((value, index) => {
-    const item = row(value);
-    return {
-      id: String(item.id ?? `expense-${index}`),
-      name: String(item.name ?? ''),
-      category: String(item.category ?? 'Renovation & Building'),
-      amount: String(item.amount ?? '0'),
-    };
-  });
-}
-
-function itemTotal(record: Row) {
-  return expenseItems(record).reduce(
-    (total, item) => total.plus(exactMoney(item.amount)),
-    exactMoney(0),
-  );
-}
-
-function canAddExpenses(record: Row) {
-  return (
-    can('finance.post') &&
-    ['DRAFT', 'POSTED'].includes(String(record.status)) &&
-    row(record.unit).status !== 'SOLD'
-  );
+function invalidateExpenseViews() {
+  for (const key of [
+    'expenses',
+    'expense-history',
+    'resource',
+    'deal-profitability',
+    'property-financial-summary',
+    'report',
+    'dashboard',
+  ])
+    void queryClient.invalidateQueries({ queryKey: [key] });
 }
 
 export default function PropertyExpensesPage() {
-  useLocale();
-  const projectId = usePreferences((state) => state.projectId);
-  const currency = usePreferences((state) => state.currency) || 'PKR';
-  const [search, setSearch] = useState('');
-  const [view, setView] = useState<'ALL' | 'DRAFT' | 'FINAL'>('ALL');
-  const [selected, setSelected] = useState<Row | null>(null);
-  const purchases = useQuery({
-    queryKey: ['property-expense-drafts', projectId],
-    enabled: Boolean(projectId && can('finance.read')),
-    queryFn: ({ signal }) => allPages<Row>(`/projects/${projectId}/property-purchases`, signal),
+  const activeProject = usePreferences((state) => state.projectId);
+  const activeProjectName = usePreferences((state) => state.projectName);
+  const activeTimezone = usePreferences((state) => state.timezone);
+  const activeCurrency = usePreferences((state) => state.currency) || 'PKR';
+  const [params, setParams] = useSearchParams();
+  const [projectId, setProjectId] = useState(activeProject ?? '');
+  const [filters, setFilters] = useState({
+    expenseType: params.get('unitId') ? 'PROPERTY' : '',
+    category: '',
+    unitId: params.get('unitId') ?? '',
+    from: params.get('from') ?? '',
+    to: params.get('to') ?? '',
+    method: '',
+    status: '',
+    search: '',
+    sort: 'desc',
   });
-  const records = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return (purchases.data ?? [])
-      .filter((record) => record.status !== 'VOIDED')
-      .filter((record) => {
-        if (view === 'DRAFT' && record.status !== 'DRAFT') return false;
-        if (view === 'FINAL' && record.status !== 'POSTED') return false;
-        if (!term) return true;
-        const unit = row(record.unit);
-        const vendor = row(record.vendor);
-        return [record.title, record.reference, unit.number, vendor.name].some((value) =>
-          String(value ?? '')
-            .toLowerCase()
-            .includes(term),
-        );
-      })
-      .sort((left, right) => (left.status === right.status ? 0 : left.status === 'DRAFT' ? -1 : 1));
-  }, [purchases.data, search, view]);
+  const [source, setSource] = useState('');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(25);
+  const [sheet, setSheet] = useState<'create' | 'categories' | null>(
+    can('finance.post') && params.get('create') === '1' ? 'create' : null,
+  );
+  const [selected, setSelected] = useState<Row | null>(null);
+  const [format, setFormat] = useState<'xlsx' | 'pdf'>('xlsx');
+  const [exporting, setExporting] = useState(false);
+  const projectsQuery = useQuery({
+    queryKey: ['expense-projects'],
+    enabled: can('finance.read') && can('projects.read'),
+    queryFn: ({ signal }) => allPages<Row>('/projects', signal),
+  });
+  const projects = projectsQuery.data?.length
+    ? projectsQuery.data
+    : activeProject
+      ? [
+          {
+            id: activeProject,
+            name: activeProjectName || 'Active project',
+            timezone: activeTimezone,
+            currency: activeCurrency,
+          },
+        ]
+      : [];
+  const project = projects.find(({ id }) => id === projectId);
+  const currency = String(project?.currency ?? activeCurrency);
+  const timezone = String(project?.timezone ?? activeTimezone);
+  const projectLabel = String(project?.name ?? 'Active project');
+  const readable = can('finance.read') && !!projectId;
+  const setting = useExpenseSettings(projectId, readable);
+  const units = useExpenseOptions(projectId, 'units', readable && can('inventory.read'));
+  const entries = Object.entries(filters).filter(([, value]) => value);
+  const suffix = new URLSearchParams([
+    ...entries,
+    ['page', String(page)],
+    ['limit', String(limit)],
+  ]).toString();
+  const validDates = !filters.from || !filters.to || filters.from <= filters.to;
+  const expenses = useQuery({
+    queryKey: ['expenses', projectId, suffix],
+    enabled: readable && !source && validDates,
+    queryFn: ({ signal }) =>
+      api<ExpensePage>('/projects/' + projectId + '/expenses?' + suffix, { signal }),
+  });
+  const historyParams = new URLSearchParams({
+    source,
+    page: String(page),
+    limit: String(limit),
+    ...(filters.unitId ? { unitId: filters.unitId } : {}),
+  });
+  const history = useQuery({
+    queryKey: ['expense-history', projectId, historyParams.toString()],
+    enabled: readable && !!source,
+    queryFn: ({ signal }) =>
+      api<Page>('/projects/' + projectId + '/expense-history?' + historyParams, { signal }),
+  });
+  const categories = [
+    ...new Set([
+      ...(setting.data?.categories.map(({ name }) => name) ?? []),
+      ...(setting.data?.recordedCategories ?? []),
+    ]),
+  ].sort((a, b) => a.localeCompare(b));
+  const filter = (key: keyof typeof filters, value: string) => {
+    setFilters((current) => ({
+      ...current,
+      [key]: value,
+      ...(key === 'expenseType' && value === 'GENERAL' ? { unitId: '' } : {}),
+    }));
+    setPage(1);
+  };
+  const close = () => {
+    if (params.has('create')) {
+      const next = new URLSearchParams(params);
+      next.delete('create');
+      setParams(next, { replace: true });
+    }
+    setSheet(null);
+  };
+  const selectProject = (id: string) => {
+    setProjectId(id);
+    setFilters((current) => ({ ...current, unitId: '', category: '' }));
+    setPage(1);
+  };
+  const runExport = async () => {
+    setExporting(true);
+    try {
+      const { status, ...criteria } = Object.fromEntries(entries);
+      await exportAndDownloadReport({
+        projectId,
+        format,
+        report: {
+          kind: 'detailed-expense-report',
+          ...criteria,
+          expenseStatus: status || 'ALL',
+        },
+      });
+    } catch {
+      // The shared download handler displays the export error.
+    } finally {
+      setExporting(false);
+    }
+  };
+
   if (!can('finance.read')) return <Unauthorized />;
   if (!projectId) return <ProjectRequired />;
+  const query = source ? history : expenses;
+
   return (
     <>
       <PageHeading
-        eyebrow="Property Lifecycle"
-        title="Property expenses"
-        description="Add new expenses to draft or finalized properties until they are sold. Saved expenses stay locked."
+        eyebrow="Payments & expenses"
+        title="Expenses"
+        description="Track what each project pays for day-to-day operations and individual properties."
         actions={
           <>
-            <Button
-              variant="secondary"
-              size="icon"
-              aria-label={t('Refresh records')}
-              onClick={() => void purchases.refetch()}
-            >
-              <RefreshCw size={16} className={purchases.isFetching ? 'spin' : undefined} />
-            </Button>
-            <Button asChild variant="secondary">
-              <Link to="/property-lifecycle">{t('Open Property Lifecycle')}</Link>
-            </Button>
+            {can('settings.manage') && (
+              <Button
+                variant="secondary"
+                onClick={() => setSheet('categories')}
+                disabled={!setting.data}
+              >
+                <Settings2 size={16} /> Categories
+              </Button>
+            )}
+            {can('finance.post') && (
+              <Button onClick={() => setSheet('create')}>
+                <Plus size={16} /> Add expense
+              </Button>
+            )}
           </>
         }
       />
-      <div className="document-notice">
-        <Lock size={18} />
-        <span>
-          {t('Draft and finalized properties can receive new expenses until they are sold.')}
-        </span>
-      </div>
-      <section className="panel">
-        <div className="table-toolbar">
-          <div className="toolbar-filters">
-            <div className="input-icon">
-              <Search size={16} />
-              <input
-                aria-label={t('Search sale properties')}
-                placeholder={t('Search property, reference or seller...')}
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
+      {!source && (
+        <section className="expense-totals" aria-label="Posted expense totals">
+          {cards.map(([key, label]) => (
+            <div className="panel expense-total" key={key}>
+              <span>{label}</span>
+              <strong>
+                {expenses.data ? (
+                  <Money value={expenses.data.summary[key]} currency={currency} />
+                ) : (
+                  '—'
+                )}
+              </strong>
             </div>
+          ))}
+        </section>
+      )}
+      <section className="panel">
+        <div className="expense-toolbar">
+          <ExpenseField label="Project">
             <Select
-              aria-label={t('Filter by status')}
-              value={view}
-              onChange={(value) => setView(value as 'ALL' | 'DRAFT' | 'FINAL')}
+              aria-label="Filter by project"
+              options={rowOptions(projects)}
+              value={projectId}
+              onChange={selectProject}
+            />
+          </ExpenseField>
+          <ExpenseField label="View">
+            <Select
+              aria-label="Expense view"
+              value={source}
+              onChange={(value) => {
+                setSource(value);
+                setPage(1);
+              }}
               options={[
-                { value: 'ALL', label: t('All statuses') },
-                { value: 'DRAFT', label: t('Draft') },
-                { value: 'FINAL', label: t('Finalized properties') },
+                allOption('Centralized expenses'),
+                { value: 'PURCHASE', label: 'Historical purchase expenses' },
+                { value: 'SALE', label: 'Historical sale expenses' },
               ]}
             />
-          </div>
+          </ExpenseField>
+          {filters.expenseType !== 'GENERAL' && can('inventory.read') && (
+            <ExpenseField label="Property">
+              <Select
+                aria-label="Filter by property"
+                value={filters.unitId}
+                onChange={(value) => filter('unitId', value)}
+                options={[allOption('All properties'), ...rowOptions(units.data, 'number')]}
+              />
+            </ExpenseField>
+          )}
+          {!source && (
+            <>
+              <ExpenseField label="Search">
+                <div className="input-icon">
+                  <Search size={16} />
+                  <input
+                    aria-label="Search expenses"
+                    placeholder="Reference, description or payee"
+                    maxLength={200}
+                    value={filters.search}
+                    onChange={(event) => filter('search', event.target.value)}
+                  />
+                </div>
+              </ExpenseField>
+              <ExpenseField label="Type">
+                <Select
+                  aria-label="Filter by expense type"
+                  value={filters.expenseType}
+                  onChange={(value) => filter('expenseType', value)}
+                  options={[allOption('All types'), ...expenseTypes]}
+                />
+              </ExpenseField>
+              <ExpenseField label="Category">
+                <Select
+                  aria-label="Filter by category"
+                  value={filters.category}
+                  onChange={(value) => filter('category', value)}
+                  options={[
+                    allOption('All categories'),
+                    ...categories.map((value) => ({ value, label: value })),
+                  ]}
+                />
+              </ExpenseField>
+              <ExpenseField label="Payment method">
+                <Select
+                  aria-label="Filter by payment method"
+                  value={filters.method}
+                  onChange={(value) => filter('method', value)}
+                  options={[allOption('All payment methods'), ...paymentMethods]}
+                />
+              </ExpenseField>
+              <ExpenseField label="Status">
+                <Select
+                  aria-label="Filter by status"
+                  value={filters.status}
+                  onChange={(value) => filter('status', value)}
+                  options={[
+                    allOption('All statuses'),
+                    { value: 'POSTED', label: 'Posted' },
+                    { value: 'REVERSED', label: 'Reversed' },
+                  ]}
+                />
+              </ExpenseField>
+              <ExpenseField label="From">
+                <input
+                  type="date"
+                  value={filters.from}
+                  onChange={(event) => filter('from', event.target.value)}
+                />
+              </ExpenseField>
+              <ExpenseField label="To">
+                <input
+                  type="date"
+                  value={filters.to}
+                  min={filters.from || undefined}
+                  onChange={(event) => filter('to', event.target.value)}
+                />
+              </ExpenseField>
+              <ExpenseField label="Date order">
+                <Select
+                  aria-label="Sort by date"
+                  value={filters.sort}
+                  onChange={(value) => filter('sort', value)}
+                  options={[
+                    { value: 'desc', label: 'Newest first' },
+                    { value: 'asc', label: 'Oldest first' },
+                  ]}
+                />
+              </ExpenseField>
+              {can('reports.export') && can('reports.read') && (
+                <div className="expense-export">
+                  <Select
+                    aria-label="Export format"
+                    options={[
+                      { value: 'xlsx', label: 'Excel' },
+                      { value: 'pdf', label: 'PDF' },
+                    ]}
+                    value={format}
+                    onChange={(value) => setFormat(value as typeof format)}
+                  />
+                  <Button
+                    variant="secondary"
+                    disabled={!validDates || exporting}
+                    busy={exporting}
+                    onClick={() => void runExport()}
+                  >
+                    <Download size={16} /> Export
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
         </div>
-        {purchases.isError ? (
-          <ErrorState error={purchases.error} retry={() => void purchases.refetch()} />
+        {source && (
+          <p className="expense-history-note">
+            Read-only costs from the original purchase or sale. These remain in the original
+            financial records.
+          </p>
+        )}
+        {!source && !validDates ? (
+          <p className="expense-history-note" role="alert">
+            The end date must be on or after the start date.
+          </p>
+        ) : query.isError ? (
+          <ErrorState error={query.error} retry={() => void query.refetch()} />
         ) : (
           <DataTable
-            data={records}
-            columns={['property', 'seller', 'saleStatus', 'expenseItems', 'expenseTotal', 'status']}
-            columnLabels={{
-              property: 'Property',
-              seller: 'Seller',
-              saleStatus: 'Sale status',
-              expenseItems: 'Expense items',
-              expenseTotal: 'Expenses',
-              status: 'Status',
-              actions: 'Actions',
+            data={query.data?.items ?? []}
+            columns={source ? ['reference', 'incurredAt', 'unit', 'amount', 'status'] : columns}
+            columnLabels={columnLabels}
+            currency={currency}
+            busy={query.isLoading}
+            page={page}
+            limit={limit}
+            total={query.data?.pagination.total ?? 0}
+            onPage={setPage}
+            onLimit={(value) => {
+              setLimit(value);
+              setPage(1);
             }}
-            busy={purchases.isLoading}
-            total={records.length}
-            controls={false}
             onRow={setSelected}
             empty={
-              <EmptyState
-                title={t('No sale properties in this view')}
-                description={t('Create a property purchase draft in Property Lifecycle first.')}
-              />
+              <EmptyState title={source ? 'No historical costs found' : 'No expenses found'} />
             }
+            actions={(record) => (
+              <Button size="small" variant="secondary" onClick={() => setSelected(record)}>
+                View
+              </Button>
+            )}
             renderCell={(column, record) => {
-              const unit = row(record.unit);
-              const vendor = row(record.vendor);
-              if (column === 'property') {
-                return (
-                  <div className="property-expense-identity">
-                    <strong>{String(record.title ?? unit.number ?? t('Property'))}</strong>
-                    <small>{String(unit.number ?? record.reference ?? '')}</small>
-                  </div>
-                );
-              }
-              if (column === 'seller') return <span>{String(vendor.name ?? '—')}</span>;
-              if (column === 'saleStatus') return <Badge value={unit.status ?? 'UNLISTED'} />;
-              if (column === 'expenseItems') return <span>{expenseItems(record).length}</span>;
-              if (column === 'expenseTotal') {
-                return <Money value={itemTotal(record)} currency={currency} />;
-              }
+              if (column === 'project') return projectLabel;
+              if (column === 'unit') return String(row(record.unit).number ?? '—');
+              if (column === 'expenseType')
+                return record.unitId ? 'Property expense' : 'General expense';
+              if (column === 'paidTo')
+                return String(record.paidTo ?? row(record.vendor).name ?? '—');
+              if (column === 'incurredAt')
+                return formatExpenseDate(record.incurredAt ?? record.date, timezone);
               return undefined;
-            }}
-            actions={(record) => {
-              const editable = canAddExpenses(record);
-
-              return (
-                <Button
-                  size="small"
-                  variant={editable ? 'primary' : 'secondary'}
-                  onClick={() => setSelected(record)}
-                >
-                  {editable ? <Plus size={14} /> : <Eye size={14} />}
-                  {t(editable ? 'Add expenses' : 'View finalized expenses')}
-                </Button>
-              );
             }}
           />
         )}
       </section>
-      {selected && (
-        <ExpenseDraftDialog
-          key={String(selected.id)}
-          record={selected}
-          currency={currency}
-          onClose={() => setSelected(null)}
-          onSaved={(record) => {
-            setSelected(null);
-            void queryClient.invalidateQueries({ queryKey: ['property-expense-drafts'] });
-            void queryClient.invalidateQueries({ queryKey: ['deal-profitability'] });
-            void queryClient.invalidateQueries({ queryKey: ['resource'] });
-            if (record.id) toast.success(t('Property expense draft saved'));
+      {sheet === 'create' && (
+        <ExpenseForm
+          project={projectId}
+          unit={filters.unitId}
+          timezone={timezone}
+          projects={projects}
+          onClose={close}
+          onSaved={(id) => {
+            close();
+            if (id !== projectId) selectProject(id);
+            setSource('');
+            setPage(1);
+            invalidateExpenseViews();
           }}
+        />
+      )}
+      {sheet === 'categories' && setting.data && (
+        <ExpenseCategoryForm
+          projectId={projectId}
+          categories={setting.data.categories}
+          onClose={close}
+        />
+      )}
+      {selected && (
+        <ExpenseDetails
+          record={selected}
+          historical={!!source}
+          currency={currency}
+          projectId={projectId}
+          timezone={timezone}
+          onClose={() => setSelected(null)}
         />
       )}
     </>
   );
 }
 
-function ExpenseDraftDialog({
+function formatExpenseDate(value: unknown, timezone: string) {
+  const text = String(value ?? '');
+  if (!text || Number.isNaN(Date.parse(text))) return '—';
+  return date(text.length === 10 ? text : calendarDay(new Date(text), timezone));
+}
+
+function ExpenseDetails({
   record,
+  historical,
   currency,
+  projectId,
+  timezone,
   onClose,
-  onSaved,
 }: {
   record: Row;
+  historical: boolean;
   currency: string;
+  projectId: string;
+  timezone: string;
   onClose: () => void;
-  onSaved: (record: Row) => void;
 }) {
-  const projectId = usePreferences((state) => state.projectId);
-  const editable = canAddExpenses(record);
-  const initialItems = useMemo(() => expenseItems(record), [record]);
-  const savedIds = new Set(initialItems.map((item) => item.id));
-  const [items, setItems] = useState(initialItems);
-  const [notes, setNotes] = useState(String(record.notes ?? ''));
-  const initialDraft = useMemo(
-    () => JSON.stringify({ items: initialItems, notes: String(record.notes ?? '') }),
-    [initialItems, record.notes],
-  );
-  const dirty = JSON.stringify({ items, notes }) !== initialDraft;
-  useUnsavedChanges(editable && dirty);
-  const total = items.reduce((sum, item) => sum.plus(exactMoney(item.amount)), exactMoney(0));
-  const save = useMutation({
-    mutationFn: async () => {
-      const expenseItems = items.map((item) => {
-        if (!item.name.trim() || !item.category.trim() || !exactMoney(item.amount).gt(0))
-          throw new Error(
-            t('Every expense needs a description, category and amount greater than zero.'),
-          );
-        return {
-          id: item.id,
-          name: item.name.trim(),
-          category: item.category.trim(),
-          amount: moneyPayload(item.amount),
-        };
-      });
-      return api<Row>(`/projects/${projectId}/property-purchases/${record.id}/expenses`, {
-        method: 'PATCH',
-        body: {
-          expenseItems,
-          notes: notes.trim(),
-          ...(record.updatedAt ? { expectedUpdatedAt: String(record.updatedAt) } : {}),
-        },
-      });
+  const [showReversal, setShowReversal] = useState(false);
+  const [reason, setReason] = useState('');
+  const reverse = useMutation({
+    mutationFn: () =>
+      api('/projects/' + projectId + '/expenses/' + record.id + '/reverse', {
+        method: 'POST',
+        body: { reason },
+      }),
+    onSuccess: () => {
+      invalidateExpenseViews();
+      toast.success('Expense reversed');
+      onClose();
     },
-    onSuccess: onSaved,
-    onError: (error) =>
-      toast.error(
-        error instanceof ApiError
-          ? error.message
-          : error instanceof Error
-            ? error.message
-            : t('Failed to save expense draft'),
-      ),
+    onError: (error) => toast.error(errorMessage(error)),
   });
-  const unit = row(record.unit);
+  const download = useMutation({
+    mutationFn: async () => {
+      const { url } = await api<{ url: string }>(
+        '/projects/' + projectId + '/documents/' + record.documentId + '/download',
+      );
+      await saveFile(
+        url,
+        String(row(record.document).name ?? 'expense-' + record.reference + '-attachment'),
+      );
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  const fields = [
+    ['Date', formatExpenseDate(record.incurredAt ?? record.date, timezone)],
+    ['Property', row(record.unit).number],
+    ['Status', <DisplayValue name="status" value={record.status} />],
+    ['Amount', <Money value={record.amount} currency={currency} />],
+    ...(!historical
+      ? [
+          ['Type', record.unitId ? 'Property expense' : 'General expense'],
+          ['Category', record.category],
+          ['Description', record.description],
+          ['Paid to', record.paidTo ?? row(record.vendor).name],
+          ['Payment method', <DisplayValue name="method" value={record.method} />],
+          ['Payment account', row(record.paymentAccount).name],
+          ['Accounting treatment', <DisplayValue name="treatment" value={record.treatment} />],
+          ['Journal reference', row(record.journal).reference],
+        ]
+      : []),
+  ] as const;
   return (
-    <Modal
+    <SideSheet
       open
-      wide
-      title={t('Property expenses')}
-      description={String(record.title ?? unit.number ?? '')}
-      onOpenChange={(open) => !open && onClose()}
-      beforeClose={async () => !save.isPending && (!dirty || (await confirmDiscard()))}
+      title={String(record.reference ?? 'Expense details')}
+      busy={reverse.isPending}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
     >
-      <div className="modal-body property-expense-dialog">
-        {!editable && (
-          <div className="document-notice">
-            <Lock size={18} />
-            <span>
-              {t(
-                'These expenses are read-only. New expenses can be added only to unsold properties with expense permission.',
-              )}
-            </span>
-          </div>
-        )}
-        <div className="property-expense-dialog-heading">
-          <div>
-            <span>{t('Property')}</span>
-            <strong>{String(unit.number ?? record.title ?? '—')}</strong>
-          </div>
-          <div>
-            <span>{t('Expense total')}</span>
-            <strong>
-              <Money value={total} currency={currency} />
-            </strong>
-          </div>
-        </div>
-        <p className="muted">
-          {t('Saved expenses cannot be edited or deleted. You can add new expenses.')}
-        </p>
-        <div className="property-expense-lines">
-          {items.length === 0 && (
-            <p className="muted">{t('No itemized expenses have been added.')}</p>
-          )}
-          {items.map((item, index) => (
-            <div className="property-expense-line" key={item.id}>
-              <span className="property-expense-line-number">{index + 1}</span>
-              <label>
-                <span>{t('Expense description')}</span>
-                <input
-                  value={item.name}
-                  disabled={!editable || savedIds.has(item.id)}
-                  onChange={(event) =>
-                    setItems((current) =>
-                      current.map((value) =>
-                        value.id === item.id ? { ...value, name: event.target.value } : value,
-                      ),
-                    )
-                  }
-                />
-              </label>
-              <label>
-                <span>{t('Category')}</span>
-                <input
-                  value={item.category}
-                  disabled={!editable || savedIds.has(item.id)}
-                  onChange={(event) =>
-                    setItems((current) =>
-                      current.map((value) =>
-                        value.id === item.id ? { ...value, category: event.target.value } : value,
-                      ),
-                    )
-                  }
-                />
-              </label>
-              <label>
-                <span>{t('Amount')}</span>
-                <MoneyInput
-                  value={item.amount}
-                  min="0.01"
-                  disabled={!editable || savedIds.has(item.id)}
-                  onValueChange={(amount) =>
-                    setItems((current) =>
-                      current.map((value) => (value.id === item.id ? { ...value, amount } : value)),
-                    )
-                  }
-                />
-              </label>
-              {editable && !savedIds.has(item.id) && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('Remove expense {0}', { '0': index + 1 })}
-                  onClick={() =>
-                    setItems((current) => current.filter((value) => value.id !== item.id))
-                  }
-                >
-                  <Trash2 size={16} />
-                </Button>
-              )}
+      <div className="modal-body expense-sheet">
+        <dl className="expense-detail">
+          {fields.map(([label, value]) => (
+            <div key={String(label)}>
+              <dt>{String(label)}</dt>
+              <dd>{(value ?? '—') as React.ReactNode}</dd>
             </div>
           ))}
-        </div>
-        {editable && (
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() =>
-              setItems((current) => [
-                ...current,
-                {
-                  id: crypto.randomUUID(),
-                  name: '',
-                  category: 'Renovation & Building',
-                  amount: '',
-                },
-              ])
-            }
-          >
-            <Plus size={16} />
-            {t('Add expense line')}
+        </dl>
+        {historical &&
+          asRows(record.items).map((item, index) => (
+            <div className="expense-history-line" key={String(item.id ?? index)}>
+              <span>{String(item.name ?? item.category ?? 'Expense')}</span>
+              <Money value={item.amount} currency={currency} />
+            </div>
+          ))}
+        {!historical && Boolean(record.documentId) && can('documents.read') && (
+          <Button variant="secondary" busy={download.isPending} onClick={() => download.mutate()}>
+            Download supporting document
           </Button>
         )}
-        <label className="form-field form-full">
-          <span>{t('Draft notes')}</span>
-          <textarea
-            value={notes}
-            disabled={!editable}
-            maxLength={2000}
-            onChange={(event) => setNotes(event.target.value)}
-          />
-        </label>
-        <div className="form-footer">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            {t('Close')}
-          </Button>
-          {editable && (
-            <Button
-              type="button"
-              busy={save.isPending}
-              disabled={!dirty || save.isPending}
-              onClick={() => save.mutate()}
-            >
-              <Save size={16} />
-              {t('Save expenses')}
-            </Button>
-          )}
-        </div>
+        {showReversal && (
+          <ExpenseField label="Reason for reversal">
+            <textarea
+              value={reason}
+              maxLength={1000}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </ExpenseField>
+        )}
+        <SheetActions>
+          <div className="form-footer">
+            <ModalClose asChild>
+              <Button variant="secondary">Close</Button>
+            </ModalClose>
+            {!historical && record.status === 'POSTED' && can('finance.reverse') && (
+              <Button
+                variant="danger"
+                busy={reverse.isPending}
+                disabled={reverse.isPending || (showReversal && reason.trim().length < 3)}
+                onClick={async () => {
+                  if (!showReversal) {
+                    setShowReversal(true);
+                    return;
+                  }
+                  if (
+                    await confirmAction({
+                      title: 'Reverse expense?',
+                      description:
+                        'The system will post a reversing journal and retain the original expense.',
+                      confirm: 'Reverse expense',
+                    })
+                  )
+                    reverse.mutate();
+                }}
+              >
+                Reverse expense
+              </Button>
+            )}
+          </div>
+        </SheetActions>
       </div>
-    </Modal>
+    </SideSheet>
   );
 }

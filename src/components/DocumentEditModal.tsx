@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api } from '../lib/api';
 import { t } from '../lib/i18n';
 import { errorMessage } from '../lib/error-messages';
-import { Button, Modal } from './ui';
+import { Button, ErrorState, ModalClose, SheetActions, SideSheet } from './ui';
+import { confirmDiscard, useUnsavedChanges } from '../hooks/use-unsaved';
 
 export function DocumentEditModal({
   projectId,
@@ -19,6 +20,9 @@ export function DocumentEditModal({
 }) {
   const [name, setName] = useState(document.name);
   const [file, setFile] = useState<File | null>(null);
+  const formId = useId();
+  const dirty = name !== document.name || file !== null;
+  useUnsavedChanges(dirty);
   const save = useMutation({
     mutationFn: () => {
       if (file) {
@@ -43,12 +47,20 @@ export function DocumentEditModal({
     onError: (error: Error) => toast.error(errorMessage(error)),
   });
   return (
-    <Modal open title={t('Edit document')} onOpenChange={(open) => !open && onClose()}>
+    <SideSheet
+      open
+      size="compact"
+      busy={save.isPending}
+      title={t('Edit document')}
+      onOpenChange={(open) => !open && onClose()}
+      beforeClose={async () => !save.isPending && (!dirty || (await confirmDiscard()))}
+    >
       <form
+        id={formId}
         className="modal-body"
         onSubmit={(event) => {
           event.preventDefault();
-          save.mutate();
+          if (!save.isPending && dirty && name.trim()) save.mutate();
         }}
       >
         <label className="form-field">
@@ -77,19 +89,25 @@ export function DocumentEditModal({
           />
           {file && <small>{file.name}</small>}
         </label>
-        <div className="form-footer">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            {t('Cancel')}
-          </Button>
-          <Button
-            type="submit"
-            busy={save.isPending}
-            disabled={!name.trim() || (!file && name.trim() === document.name)}
-          >
-            {t('Save changes')}
-          </Button>
-        </div>
+        {save.error && <ErrorState error={save.error} />}
+        <SheetActions>
+          <div className="form-footer">
+            <ModalClose asChild>
+              <Button type="button" variant="secondary" disabled={save.isPending}>
+                {t('Cancel')}
+              </Button>
+            </ModalClose>
+            <Button
+              type="submit"
+              form={formId}
+              busy={save.isPending}
+              disabled={!name.trim() || !dirty}
+            >
+              {t('Save changes')}
+            </Button>
+          </div>
+        </SheetActions>
       </form>
-    </Modal>
+    </SideSheet>
   );
 }

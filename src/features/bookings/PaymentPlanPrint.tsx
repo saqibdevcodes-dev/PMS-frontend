@@ -8,7 +8,7 @@ import { SignatureFooter } from '../../components/SignatureFooter';
 import { Button, Modal, ErrorState } from '../../components/ui';
 import { api } from '../../lib/api';
 import { errorMessage } from '../../lib/error-messages';
-import { bookingIdentity, date } from '../../lib/format';
+import { bookingIdentity, date, installmentLabel } from '../../lib/format';
 import { t, useLocale } from '../../lib/i18n';
 import { asRows, row, type Row } from '../../lib/types';
 import { print } from '../../platform/adapter';
@@ -48,7 +48,7 @@ export function PaymentPlanPrint({
   const position = row(booking.position);
   const customer = row(booking.customer);
   const unit = row(booking.unit);
-  const title = installment ? t('Installment voucher') : t('Payment plan');
+  const title = installment ? t('Installment voucher') : t('Installment plan');
   return (
     <Modal open wide title={title} onOpenChange={(open) => !open && onClose()}>
       <div className="modal-body printable-receipt payment-print-sheet">
@@ -81,7 +81,7 @@ export function PaymentPlanPrint({
             <>
               <div>
                 <dt>{t('Installment')}</dt>
-                <dd>{String(installment.label)}</dd>
+                <dd>{installmentLabel(installment.label)}</dd>
               </div>
               <div>
                 <dt>{t('Due date')}</dt>
@@ -146,7 +146,7 @@ export function PaymentPlanPrint({
               <tbody>
                 {asRows(position.installments).map((item) => (
                   <tr key={String(item.id)}>
-                    <td>{String(item.label)}</td>
+                    <td>{installmentLabel(item.label)}</td>
                     <td>{date(item.dueDate)}</td>
                     <td>
                       <Money value={item.amount} />

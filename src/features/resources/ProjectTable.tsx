@@ -1,6 +1,7 @@
+import { formatLandArea } from '../../lib/land-area';
 import { Building2, Clock3, MapPin, Sparkles } from 'lucide-react';
 import { t } from '../../lib/i18n';
-import type { Row } from '../../lib/types';
+import { row, type Row } from '../../lib/types';
 import './project-table.css';
 
 export const projectColumnLabels = {
@@ -9,6 +10,7 @@ export const projectColumnLabels = {
   features: 'Amenities',
   paymentRules: 'Payment rules',
   regionalSettings: 'Currency & timezone',
+  saleableLand: 'Net saleable area',
   createdAt: 'Created at',
   actions: 'Actions',
 };
@@ -28,6 +30,15 @@ export function ProjectTableHeading() {
 }
 
 export function projectCell(column: string, record: Row) {
+  if (column === 'saleableLand') {
+    const land = row(record.landUse);
+    return (
+      <div className="project-cell-stack">
+        <span>{formatLandArea(land.netPlotArea, land.areaUnit)}</span>
+        {Boolean(land.needsReview) && <small>{t('Needs review')}</small>}
+      </div>
+    );
+  }
   if (column === 'location') {
     const location = String(record.location ?? '').trim();
     const description = String(record.description ?? '').trim();
@@ -71,9 +82,9 @@ export function projectCell(column: string, record: Row) {
     const days = record.ndcValidityDays;
     return (
       <div className="project-cell-stack project-payment-rules">
-        <span title={t('Minimum down payment applies only to installment bookings.')}>
+        <span title={t('Minimum advance payment applies only to installment bookings.')}>
           <strong>{percent === undefined || percent === null ? '—' : `${Number(percent)}%`}</strong>
-          <span>{t('Min. down payment')}</span>
+          <span>{t('Min. advance payment')}</span>
         </span>
         <small title={t('Clearance certificate validity')}>
           {days === undefined || days === null

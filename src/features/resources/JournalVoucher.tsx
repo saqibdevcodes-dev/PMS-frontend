@@ -11,7 +11,7 @@ import { print } from '../../platform/adapter';
 import { usePreferences } from '../../stores/preferences';
 import { ProjectLogo } from '../../components/ProjectLogo';
 import { SignatureFooter } from '../../components/SignatureFooter';
-import { Modal, Button, ErrorState, Skeleton } from '../../components/ui';
+import { SideSheet, Button, ErrorState, Skeleton, SheetActions } from '../../components/ui';
 import './journal-voucher.css';
 
 type Voucher = {
@@ -40,7 +40,7 @@ export function JournalVoucher({ id, onClose }: { id: string; onClose: () => voi
   const voucher = query.data;
 
   return (
-    <Modal open onOpenChange={(open) => !open && onClose()} title={t('Journal voucher')} wide>
+    <SideSheet size="extra-wide" open onOpenChange={(open) => !open && onClose()} title={t('Journal voucher')} >
       <div className="modal-body printable-receipt journal-voucher journal-voucher-container">
         {query.isLoading ? (
           <Skeleton />
@@ -106,7 +106,7 @@ export function JournalVoucher({ id, onClose }: { id: string; onClose: () => voi
                   <thead>
                     <tr>
                       <th>{t('Account Code & Name')}</th>
-                      <th>{t('Party / Vendor')}</th>
+                      <th>{t('Party / Supplier')}</th>
                       <th className="numeric-cell">{t('Debit')}</th>
                       <th className="numeric-cell">{t('Credit')}</th>
                     </tr>
@@ -165,20 +165,22 @@ export function JournalVoucher({ id, onClose }: { id: string; onClose: () => voi
               <SignatureFooter />
 
               {/* Footer Actions */}
-              <div className="voucher-footer-actions">
-                <Button
-                  onClick={() =>
-                    void Promise.resolve(print()).catch((error) => toast.error(errorMessage(error)))
-                  }
-                >
-                  <Printer size={16} />
-                  {t('Print voucher')}
-                </Button>
-              </div>
+              <SheetActions>
+                <div className="voucher-footer-actions">
+                  <Button
+                    onClick={() =>
+                      void Promise.resolve(print()).catch((error) => toast.error(errorMessage(error)))
+                    }
+                  >
+                    <Printer size={16} />
+                    {t('Print voucher')}
+                  </Button>
+                </div>
+              </SheetActions>
             </>
           )
         )}
       </div>
-    </Modal>
+    </SideSheet>
   );
 }

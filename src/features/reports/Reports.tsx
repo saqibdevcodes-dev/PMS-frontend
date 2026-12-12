@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import { errorMessage } from '../../lib/error-messages';
 import { t, useLocale } from '../../lib/i18n';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import {
   Download,
@@ -14,7 +14,7 @@ import {
   Printer,
 } from 'lucide-react';
 import { api, queryString } from '../../lib/api';
-import { humanize } from '../../lib/format';
+import { humanize, installmentLabel } from '../../lib/format';
 import { asRows, type Row } from '../../lib/types';
 import { usePreferences } from '../../stores/preferences';
 import { can } from '../../stores/auth';
@@ -27,121 +27,75 @@ import { JobStatus } from '../../components/JobStatus';
 import { CustomerStatement, type AccountStatement } from './CustomerStatement';
 import { exportAndDownloadReport } from '../../lib/export-download';
 import { print } from '../../platform/adapter';
-export const reportGroups: Record<string, string[]> = {
-  'Sales reports': [
-    'sales-payment-report',
-    'product-sales-report',
-    'sales-by-clients-top-5',
-    'sales-by-products-top-5',
-    'sale-order-report',
-    'invoice-aging-sales',
-    'detailed-sales-report',
-    'sales-return-report',
-  ],
-  'Purchase reports': [
-    'product-purchase-report',
-    'purchase-report',
-    'invoice-aging-purchase',
-    'purchase-order-report',
-    'detailed-purchase-report',
-    'purchase-return-report',
-  ],
-  'Profit & loss reports': [
-    'pnl-cogs-periodic',
-    'pnl-stock-change-periodic',
-    'pnl-cogs',
-    'pnl-opening-closing-stock',
-    'productwise-profit-loss',
-    'invoicewise-profit-loss',
-    'clientwise-profit-loss',
-  ],
-  'Balance sheet reports': ['balance-sheet', 'trial-balance'],
-  'Other financial reports': [
-    'expense-report',
-    'detailed-expense-report',
-    'inventory-report',
-    'inventory-valuation-fifo',
-    'day-book',
-    'cash-flow',
-    'tax-report',
-  ],
-  'Operational reports': [
-    'sales',
-    'inventory',
-    'collections',
-    'installments',
-    'outstanding',
-    'ageing',
-    'defaulters',
-    'customer-statement',
-    'dealer-sales',
-    'deal-profitability',
-    'ndcs',
-    'transfers',
-    'cancellations',
-    'refunds',
-    'possession',
-  ],
-  'Ledgers & books': ['ledger', 'cash-book', 'bank-book', 'vendor-ledger', 'income-statement'],
-};
-const financialKinds = new Set([
-  ...reportGroups['Purchase reports']!,
-  ...reportGroups['Profit & loss reports']!,
-  ...reportGroups['Balance sheet reports']!,
-  ...reportGroups['Other financial reports']!,
-  ...reportGroups['Ledgers & books']!,
-]);
-const reportLabels: Record<string, string> = {
-  'sales-payment-report': 'Sales/Payment Report',
-  'product-sales-report': 'Product Sales Report',
-  'sales-by-clients-top-5': 'Sales by Clients - Top 5',
-  'sales-by-products-top-5': 'Sales by Products - Top 5',
-  'sale-order-report': 'Sale Order Report',
-  'invoice-aging-sales': 'Invoice Aging Sales',
-  'detailed-sales-report': 'Detailed Sales Report',
-  'sales-return-report': 'Sales Return Report',
-  'product-purchase-report': 'Product Purchase Report',
-  'purchase-report': 'Purchase Report',
-  'invoice-aging-purchase': 'Invoice Aging Supplier/Purchase',
-  'purchase-order-report': 'Purchase Order Report',
-  'detailed-purchase-report': 'Detailed Purchase Report',
-  'purchase-return-report': 'Purchase Return Report',
-  'pnl-cogs-periodic': 'Monthly/Weekly/Daily P&L - COGS',
-  'pnl-stock-change-periodic': 'Monthly/Weekly/Daily P&L - Change in Stock',
-  'pnl-cogs': 'P&L Using COGS',
-  'pnl-opening-closing-stock': 'P&L Using Opening/Closing Stock',
-  'productwise-profit-loss': 'Productwise Profit/Loss',
-  'invoicewise-profit-loss': 'Invoice Wise Profit/Loss',
-  'clientwise-profit-loss': 'Client Wise Profit/Loss',
-  'balance-sheet': 'Balance Sheet',
-  'trial-balance': 'Trial Balance',
-  'expense-report': 'Expense Report',
-  'detailed-expense-report': 'Detailed Expense Report',
-  'inventory-report': 'Inventory Report',
-  'inventory-valuation-fifo': 'Inventory Valuation (FIFO Method)',
-  'day-book': 'Day Book Report',
-  'cash-flow': 'Cash Flow Statement',
-  'tax-report': 'Tax Reports',
-};
-const reportLabel = (kind: string) => reportLabels[kind] ?? humanize(kind);
+import { createOperation } from '../../lib/navigation';
+import {
+  allOption,
+  expenseTypes,
+  paymentMethods,
+  useExpenseSettings,
+} from '../expenses/expense-options';
+import { ReportPicker } from './ReportPicker';
+import {
+  periods,
+  reportDefinitions,
+  reportLabel,
+  reportValues,
+  requestFilters,
+  selectedReport,
+  switchReport,
+  type ReportValues,
+} from './report-config';
 export default function Reports() {
   useLocale();
   const projectId = usePreferences((s) => s.projectId);
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
-  const [draft, setDraft] = useState<Record<string, string>>(() => Object.fromEntries(params));
-  const [page, setPage] = useState(1);
+  const timezone = usePreferences((s) => s.timezone);
+  const projectName = usePreferences((s) => s.projectName);
+  const reports = reportDefinitions(can('finance.read'));
+  const report = selectedReport(reports, params.get('kind'));
+  const kind = report.kind;
+  const categories = useExpenseSettings(
+    projectId ?? '',
+    report.fields.includes('category') && can('finance.read'),
+  );
+  const expenseCategories = [
+    ...new Set([
+      ...(categories.data?.categories.map(({ name }) => name) ?? []),
+      ...(categories.data?.recordedCategories ?? []),
+    ]),
+  ];
+  const applied = reportValues(report, params, timezone);
+  const defaults = reportValues(report, new URLSearchParams(), timezone);
+  const [form, setForm] = useState({ key: '', values: {} as ReportValues });
+  const draft = form.key === location.key ? form.values : applied;
+  const setDraft = (values: ReportValues) => setForm({ key: location.key, values });
+  const [pagination, setPagination] = useState({ key: '', page: 1 });
+  const page = pagination.key === location.key ? pagination.page : 1;
+  const setPage = (page: number) => setPagination({ key: location.key, page });
   const [jobs, _setJobs] = useState<{ id: string; projectId: string; filename: string }[]>([]);
-  const filters = {
-    ...Object.fromEntries(params),
-    kind: params.get('kind') || 'sales-payment-report',
-  };
-  const kind = filters.kind;
-  const needsCustomer = kind === 'customer-statement' && !params.get('customerId');
-  const financial = financialKinds.has(kind);
+  const filters = requestFilters(applied);
+  const needsSelection = !!report.required && !applied[report.required];
+  const needsSupplier = report.required === 'vendorId';
+  const dirty = Object.keys(applied).some((key) => draft[key] !== applied[key]);
+  const invalidDates = Boolean(draft.from && draft.to && draft.from > draft.to);
+  const canReset = Object.keys(defaults).some(
+    (key) => draft[key] !== defaults[key] || applied[key] !== defaults[key],
+  );
+  function apply(values: ReportValues) {
+    if (Object.keys(applied).some((key) => values[key] !== applied[key]) || values.kind !== kind) {
+      setParams(values);
+    } else {
+      setDraft(values);
+    }
+  }
+  function selectReport(nextKind: string) {
+    const next = reports.find((option) => option.kind === nextKind);
+    if (next && next.kind !== kind) apply(switchReport(report, next, applied, timezone));
+  }
   const query = useQuery({
     queryKey: ['report', projectId, filters],
-    enabled:
-      !!projectId && !needsCustomer && can('reports.read') && (!financial || can('finance.read')),
+    enabled: !!projectId && !needsSelection && can('reports.read'),
     queryFn: ({ signal }) =>
       api<{
         rows: Row[];
@@ -159,8 +113,11 @@ export default function Reports() {
         filename: `estate-${kind}.${format}`,
       }),
   });
-  if (!can('reports.read') || (financial && !can('finance.read'))) return <Unauthorized />;
+  if (!can('reports.read')) return <Unauthorized />;
   if (!projectId) return <ProjectRequired />;
+  const receivePayment =
+    kind === 'outstanding' && can('payments.read') && createOperation('collections');
+  const makePayment = kind === 'invoice-aging-purchase' && createOperation('supplier-payments');
   const rows = asRows(query.data?.rows);
   const keys = rows[0]
     ? Object.keys(rows[0]).filter(
@@ -185,13 +142,11 @@ export default function Reports() {
     <>
       <PageHeading
         eyebrow={t('Insights & analysis')}
-        title={
-          kind === 'customer-statement' ? t('Customer account statement') : t('Reporting center')
-        }
+        title={kind === 'customer-statement' ? t('Customer account statement') : t('Reports')}
         description={
           kind === 'customer-statement'
             ? t('A clear view of property bookings, verified payments and remaining balances.')
-            : t('Turn your project records into a clear, shared understanding.')
+            : t('View and download project reports.')
         }
         actions={
           can('reports.export') ? (
@@ -208,14 +163,14 @@ export default function Reports() {
               <Button
                 variant="secondary"
                 busy={exportJob.isPending}
-                disabled={needsCustomer || query.isError || query.isLoading}
+                disabled={needsSelection || !query.isSuccess}
                 onClick={() => exportJob.mutate('pdf')}
               >
                 <FileText size={16} />
                 {t('Export PDF')}
               </Button>
               <Button
-                disabled={needsCustomer || query.isError || query.isLoading}
+                disabled={needsSelection || !query.isSuccess}
                 busy={exportJob.isPending}
                 onClick={() => exportJob.mutate('xlsx')}
               >
@@ -228,102 +183,152 @@ export default function Reports() {
       />
       <form
         className="panel report-filters"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setPage(1);
-          setParams(Object.fromEntries(Object.entries(draft).filter(([, v]) => v)));
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!invalidDates && dirty) apply(draft);
         }}
       >
         <div className="report-filter-title">
-          <SlidersHorizontal size={18} />
-          <strong>{t('Build your report')}</strong>
+          <SlidersHorizontal size={18} aria-hidden />
+          <strong>{t('Report filters')}</strong>
+          {projectName && (
+            <small>
+              {t('Project')}: {projectName}
+            </small>
+          )}
         </div>
         <div className="report-filter-grid">
           <div className="form-field">
             <label htmlFor="report-kind">{t('Report')}</label>
-            <Select
-              id="report-kind"
-              value={draft.kind ?? kind}
-              onChange={(value) => setDraft({ kind: value })}
-              options={Object.entries(reportGroups)
-                .filter(
-                  ([group]) => !financialKinds.has(reportGroups[group]![0]!) || can('finance.read'),
-                )
-                .flatMap(([group, kinds]) =>
-                  kinds.map((value) => ({ value, label: t(reportLabel(value)), group: t(group) })),
-                )}
-            />
+            <ReportPicker reports={reports} value={kind} onChange={selectReport} />
           </div>
-          <div className="form-field">
-            <label htmlFor="report-from">{t('From date')}</label>
-            <input
-              id="report-from"
-              type="date"
-              value={draft.from ?? ''}
-              onChange={(e) => setDraft({ ...draft, from: e.target.value })}
-            />
-          </div>
-          {['pnl-cogs-periodic', 'pnl-stock-change-periodic'].includes(draft.kind ?? kind) && (
+          {Object.hasOwn(applied, 'from') && (
             <div className="form-field">
-              <label htmlFor="report-granularity">{t('Period')}</label>
-              <Select
-                id="report-granularity"
-                value={draft.granularity ?? 'monthly'}
-                onChange={(value) => setDraft({ ...draft, granularity: value })}
-                options={['daily', 'weekly', 'monthly'].map((value) => ({
-                  value,
-                  label: humanize(value),
-                }))}
+              <label htmlFor="report-from">{t('From date')}</label>
+              <input
+                id="report-from"
+                type="date"
+                value={draft.from ?? ''}
+                onChange={(event) => setDraft({ ...draft, from: event.target.value })}
               />
             </div>
           )}
-          <div className="form-field">
-            <label htmlFor="report-to">{t('Through date')}</label>
-            <input
-              id="report-to"
-              type="date"
-              value={draft.to ?? ''}
-              onChange={(e) => setDraft({ ...draft, to: e.target.value })}
-            />
-          </div>
-          <div className="form-field">
-            <label htmlFor="report-phase">{t('Phase')}</label>
-            <input
-              id="report-phase"
-              placeholder={t('All phases')}
-              value={draft.phase ?? ''}
-              onChange={(e) => setDraft({ ...draft, phase: e.target.value })}
-            />
-          </div>
-          {['customer-statement', 'vendor-ledger', 'ledger'].includes(draft.kind ?? kind) && (
+          {Object.hasOwn(applied, 'to') && (
             <div className="form-field">
-              <label htmlFor="report-relation">
-                {(draft.kind ?? kind) === 'customer-statement'
-                  ? t('Customer')
-                  : (draft.kind ?? kind) === 'vendor-ledger'
-                    ? t('Vendor')
-                    : t('Account')}
+              <label htmlFor="report-to">
+                {t(report.dates === 'as-of' ? 'As of date' : 'Through date')}
               </label>
-              {(() => {
-                const name =
-                  (draft.kind ?? kind) === 'customer-statement'
-                    ? 'customerId'
-                    : (draft.kind ?? kind) === 'vendor-ledger'
-                      ? 'vendorId'
-                      : 'accountId';
-                return (
-                  <RelationSelect
-                    id="report-relation"
-                    name={name}
-                    value={draft[name] ?? ''}
-                    onChange={(v) => setDraft({ ...draft, [name]: v })}
-                  />
-                );
-              })()}
+              <input
+                id="report-to"
+                type="date"
+                value={draft.to ?? ''}
+                onChange={(event) => setDraft({ ...draft, to: event.target.value })}
+              />
             </div>
           )}
-          <Button type="submit">
-            <RefreshCw size={15} />
+          {report.fields
+            .filter(
+              (field) => !['bookingId', 'assignedTo'].includes(field) || Boolean(applied[field]),
+            )
+            .map((field) => {
+              const labels = {
+                phase: 'Phase',
+                unitId: 'Property',
+                expenseType: 'Expense type',
+                category: 'Category',
+                method: 'Payment method',
+                expenseStatus: 'Expense status',
+                search: 'Search expenses',
+                granularity: 'Period',
+                customerId: 'Customer',
+                vendorId: 'Supplier',
+                accountId: 'Account',
+                bookingId: 'Booking',
+                assignedTo: 'Responsible employee',
+              };
+              const id = 'report-' + field;
+              const update = (value: string) =>
+                setDraft({
+                  ...draft,
+                  [field]: value,
+                  ...(field === 'expenseType' && value === 'GENERAL' ? { unitId: '' } : {}),
+                });
+              const options =
+                field === 'expenseType'
+                  ? [allOption('All types'), ...expenseTypes]
+                  : field === 'category'
+                    ? [
+                        allOption('All categories'),
+                        ...expenseCategories.map((name) => ({ value: name, label: name })),
+                      ]
+                    : field === 'method'
+                      ? [allOption('All payment methods'), ...paymentMethods]
+                      : field === 'expenseStatus'
+                        ? [
+                            { value: 'POSTED', label: 'Posted' },
+                            { value: 'REVERSED', label: 'Reversed' },
+                            { value: 'ALL', label: 'All statuses' },
+                          ]
+                        : undefined;
+              if (field === 'unitId' && (draft.expenseType === 'GENERAL' || !can('inventory.read')))
+                return null;
+              return (
+                <div className="form-field" key={field}>
+                  <label htmlFor={id}>
+                    {t(labels[field])}
+                    {field === report.required && ' *'}
+                  </label>
+                  {options ? (
+                    <Select id={id} value={draft[field]} onChange={update} options={options} />
+                  ) : field === 'phase' || field === 'search' ? (
+                    <input
+                      id={id}
+                      placeholder={
+                        field === 'phase' ? t('All phases') : t('Reference, description or payee')
+                      }
+                      maxLength={field === 'phase' ? 100 : 200}
+                      value={draft[field] ?? ''}
+                      onChange={(event) => update(event.target.value)}
+                    />
+                  ) : field === 'granularity' ? (
+                    <Select
+                      id={id}
+                      value={draft.granularity}
+                      onChange={update}
+                      options={periods.map((value) => ({ value, label: humanize(value) }))}
+                    />
+                  ) : (
+                    <RelationSelect
+                      id={id}
+                      name={field}
+                      value={draft[field] ?? ''}
+                      onChange={update}
+                    />
+                  )}
+                </div>
+              );
+            })}
+        </div>
+        <div className="report-filter-actions">
+          {(dirty || invalidDates) && (
+            <small role="status">
+              {t(
+                invalidDates
+                  ? 'The start date must be on or before the end date.'
+                  : 'Filters have unapplied changes.',
+              )}
+            </small>
+          )}
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={!canReset}
+            onClick={() => apply(defaults)}
+          >
+            {t('Reset filters')}
+          </Button>
+          <Button type="submit" disabled={!dirty || invalidDates}>
+            <RefreshCw size={15} aria-hidden />
             {t('Apply filters')}
           </Button>
         </div>
@@ -339,6 +344,8 @@ export default function Reports() {
                     <CheckCircle2 size={18} />
                     {value ? t('Balanced') : t('Out of balance')}
                   </>
+                ) : ['inventory', 'inventory-report', 'inventory-valuation-fifo'].includes(kind) ? (
+                  value
                 ) : (
                   <Money value={value} currency={query.data.currency} />
                 )}
@@ -347,12 +354,14 @@ export default function Reports() {
           ))}
         </div>
       )}
-      {needsCustomer ? (
+      {needsSelection ? (
         <div className="panel">
           <EmptyState
-            title={t('Choose a customer')}
+            title={t(needsSupplier ? 'Choose a supplier' : 'Choose a customer')}
             description={t(
-              'Select a customer above and apply filters to view their account statement.',
+              needsSupplier
+                ? 'Select a supplier above and apply filters to view their ledger.'
+                : 'Select a customer above and apply filters to view their account statement.',
             )}
           />
         </div>
@@ -362,7 +371,7 @@ export default function Reports() {
         <div className="panel">
           <div className="panel-heading">
             <div>
-              <h2>{reportLabel(kind)}</h2>
+              <h2>{t(reportLabel(kind))}</h2>
               <p>
                 {query.data?.currency ?? t('Project currency')} {t('· Server-calculated report')}
               </p>
@@ -372,6 +381,12 @@ export default function Reports() {
             <ErrorState error={query.error} retry={() => void query.refetch()} />
           ) : (
             <DataTable
+              empty={
+                <EmptyState
+                  title={t('No records for these filters')}
+                  description={t('Change the filters to view another period or selection.')}
+                />
+              }
               data={rows.slice((page - 1) * 25, page * 25)}
               columns={keys}
               busy={query.isLoading}
@@ -379,6 +394,45 @@ export default function Reports() {
               total={rows.length}
               onPage={setPage}
               currency={query.data?.currency}
+              actions={
+                receivePayment || makePayment
+                  ? (record) =>
+                      receivePayment && record.bookingId ? (
+                        <Button size="small" variant="secondary" asChild>
+                          <Link
+                            to={
+                              '/collections' +
+                              queryString({ bookingId: record.bookingId, create: '1' })
+                            }
+                          >
+                            {t('Receive payment')}
+                          </Link>
+                        </Button>
+                      ) : makePayment && record.supplierId ? (
+                        <Button size="small" variant="secondary" asChild>
+                          <Link
+                            to={
+                              '/supplier-payments' +
+                              queryString({
+                                vendorId: record.supplierId,
+                                purchaseId: record.purchaseId,
+                                create: '1',
+                              })
+                            }
+                          >
+                            {t('Make payment')}
+                          </Link>
+                        </Button>
+                      ) : null
+                  : undefined
+              }
+              renderCell={(column, record) =>
+                column === 'label' &&
+                record.label === 'Down payment' &&
+                Object.hasOwn(record, 'dueDate')
+                  ? installmentLabel(record.label)
+                  : undefined
+              }
             />
           )}
         </div>

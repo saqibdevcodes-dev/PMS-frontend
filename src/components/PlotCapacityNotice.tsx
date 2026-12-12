@@ -1,3 +1,4 @@
+import { formatLandArea } from '../lib/land-area';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { t, useLocale } from '../lib/i18n';
@@ -15,6 +16,13 @@ export type PlotCapacity = {
   remainingPlotCount: number | null;
   remainingPlotArea: string | null;
   unmatchedPlotCount: number;
+  needsReview?: boolean;
+  landUse?: {
+    configured: boolean;
+    netPlotArea: string | null;
+    allocatedArea: string | null;
+    remainingAvailableArea: string | null;
+  };
 };
 
 export function PlotCapacityNotice({ projectId: explicitProjectId }: { projectId?: string } = {}) {
@@ -44,35 +52,53 @@ export function PlotCapacityNotice({ projectId: explicitProjectId }: { projectId
     <section className="plot-capacity-notice" aria-label={t('Project plot capacity')}>
       <strong>{t('Project plot capacity')}</strong>
       <div className="plot-capacity-values">
-        <div>
-          <span>{t('Plots left')}</span>
-          <b>{plan.remainingPlotCount}</b>
-          <small>{t('of {0} planned', { '0': plan.plannedPlotCount ?? 0 })}</small>
-        </div>
-        <div>
-          <span>{t('Area left')}</span>
-          <b>
-            {plan.remainingPlotArea ?? '—'} {plan.plotAreaUnit}
-          </b>
-          <small>
-            {t('of {0} {1} planned', {
-              '0': plan.plannedPlotArea ?? '',
-              '1': plan.plotAreaUnit ?? '',
-            })}
-          </small>
-        </div>
+        {plan.plannedPlotCount !== null && (
+          <div>
+            <span>{t('Plots left')}</span>
+            <b>{plan.remainingPlotCount}</b>
+            <small>{t('of {0} planned', { '0': plan.plannedPlotCount })}</small>
+          </div>
+        )}
+        {plan.landUse?.configured && (
+          <>
+            <div>
+              <span>{t('Net saleable area')}</span>
+              <b>{formatLandArea(plan.landUse.netPlotArea, plan.plotAreaUnit)}</b>
+            </div>
+            <div>
+              <span>{t('Allocated area')}</span>
+              <b>{formatLandArea(plan.landUse.allocatedArea, plan.plotAreaUnit)}</b>
+            </div>
+            <div>
+              <span>{t('Remaining available area')}</span>
+              <b>{formatLandArea(plan.landUse.remainingAvailableArea, plan.plotAreaUnit)}</b>
+            </div>
+          </>
+        )}
+        {plan.plannedPlotArea !== null && (
+          <div>
+            <span>{t('Area left within the plot limit')}</span>
+            <b>{formatLandArea(plan.remainingPlotArea, plan.plotAreaUnit)}</b>
+            <small>
+              {t('of {0} {1} planned', { '0': plan.plannedPlotArea, '1': plan.plotAreaUnit ?? '' })}
+            </small>
+          </div>
+        )}
       </div>
-      {plan.unmatchedPlotCount ? (
+      {plan.unmatchedPlotCount > 0 && (
         <p>
           {t(
-            '{0} existing plots use another area unit or have no measured area. You can save project changes. In Properties, enter each plot’s actual area in the project area unit before adding more plots. Existing property areas are kept as recorded.',
-            {
-              '0': plan.unmatchedPlotCount,
-            },
+            '{0} existing plots use another area unit or have no measured area. You can save project changes after reviewing their measurements. Set the Marla standard where needed.',
+            { '0': plan.unmatchedPlotCount },
           )}
         </p>
-      ) : (
-        <p>{t('Residential and commercial plots must use the project area unit.')}</p>
+      )}
+      {plan.needsReview && !plan.unmatchedPlotCount && (
+        <p role="status">
+          {t(
+            'Review existing land and plot measurements. Some areas cannot be reconciled with the project totals.',
+          )}
+        </p>
       )}
     </section>
   );

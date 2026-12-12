@@ -1855,7 +1855,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Edit property acquisition expenses until the sale is confirmed */
+        /** Historical acquisition expenses are read-only */
         patch: operations["patch__projects__projectId_property_purchases__id_expenses"];
         trace?: never;
     };
@@ -1945,6 +1945,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{projectId}/expense-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get project expense categories and cash and bank accounts */
+        get: operations["get__projects__projectId_expense_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Configure project expense categories and optional expense account mappings */
+        patch: operations["patch__projects__projectId_expense_settings"];
+        trace?: never;
+    };
+    "/projects/{projectId}/expense-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** View historical purchase and sale expenses in their original records */
+        get: operations["get__projects__projectId_expense_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{projectId}/expenses": {
         parameters: {
             query?: never;
@@ -1955,7 +1990,7 @@ export interface paths {
         /** List centralized operating and capitalized expenses */
         get: operations["get__projects__projectId_expenses"];
         put?: never;
-        /** Post an independent expense with an optional property or purchase link */
+        /** Post a project expense; Idempotency-Key required for typed expenses */
         post: operations["post__projects__projectId_expenses"];
         delete?: never;
         options?: never;
@@ -2739,6 +2774,7 @@ export interface components {
             timezone?: string;
             plannedPlotCount?: number | null;
             purchasedArea?: components["schemas"]["Money"] | null;
+            marlaSquareFeet?: string | null;
             nonPlotAreas?: unknown;
             defaultSellerId?: string | null;
             defaultSeller?: components["schemas"]["Vendor"] | null;
@@ -3461,6 +3497,8 @@ export interface components {
             incurredAt?: string;
             method?: string;
             transactionReference?: string | null;
+            paidTo?: string | null;
+            documentId?: string | null;
             status?: string;
             journalId?: string;
             reversalId?: string | null;
@@ -3475,6 +3513,7 @@ export interface components {
             paymentAccount?: components["schemas"]["Account"];
             journal?: components["schemas"]["Journal"];
             reversal?: components["schemas"]["Journal"] | null;
+            document?: components["schemas"]["Document"] | null;
         };
         Partner: {
             id?: string;
@@ -3514,6 +3553,7 @@ export interface components {
             reversal?: components["schemas"]["Journal"] | null;
         };
         Document: {
+            expenses?: components["schemas"]["Expense"][];
             allProjectCustomers?: boolean;
             portalVisible?: boolean;
             id?: string;
@@ -8014,24 +8054,31 @@ export interface operations {
                     "application/json": {
                         /** @constant */
                         success: true;
-                        data: components["schemas"]["Project"] & {
+                        data: (components["schemas"]["Project"] & {
+                            landUse: {
+                                configured: boolean;
+                                needsReview: boolean;
+                                purchasedArea: string | null;
+                                nonPlotArea: string | null;
+                                netPlotArea: string | null;
+                                plannedPlotArea: string | null;
+                                unallocatedArea: string | null;
+                                allocatedArea: string | null;
+                                remainingAvailableArea: string | null;
+                                wastagePercentage: string | null;
+                                areaUnit: string | null;
+                                marlaSquareFeet: string | null;
+                                allocations: {
+                                    name: string;
+                                    area: string | number;
+                                    unit: string | null;
+                                }[];
+                            };
+                        }) & {
                             availableProperties: number;
                             _count: {
                                 units: number;
                                 plans: number;
-                            };
-                            landUse: {
-                                configured: boolean;
-                                purchasedArea: string | null;
-                                nonPlotArea: string;
-                                netPlotArea: string | null;
-                                plannedPlotArea: string | null;
-                                unallocatedArea: string | null;
-                                areaUnit: string | null;
-                                allocations: {
-                                    name: string;
-                                    area: string;
-                                }[];
                             };
                         };
                         meta: {
@@ -8266,9 +8313,12 @@ export interface operations {
                     timezone?: string;
                     plannedPlotCount?: number;
                     purchasedArea?: string | null;
+                    marlaSquareFeet?: ("225" | "250" | "272.25") | null;
                     nonPlotAreas?: {
                         name: string;
                         area: string;
+                        /** @enum {string} */
+                        unit?: "marla" | "kanal" | "sq ft" | "sq yd" | "sq m" | "acre" | "hectare";
                     }[];
                     plannedPlotArea?: string;
                     /** @enum {string} */
@@ -8287,7 +8337,27 @@ export interface operations {
                     "application/json": {
                         /** @constant */
                         success: true;
-                        data: components["schemas"]["Project"];
+                        data: components["schemas"]["Project"] & {
+                            landUse: {
+                                configured: boolean;
+                                needsReview: boolean;
+                                purchasedArea: string | null;
+                                nonPlotArea: string | null;
+                                netPlotArea: string | null;
+                                plannedPlotArea: string | null;
+                                unallocatedArea: string | null;
+                                allocatedArea: string | null;
+                                remainingAvailableArea: string | null;
+                                wastagePercentage: string | null;
+                                areaUnit: string | null;
+                                marlaSquareFeet: string | null;
+                                allocations: {
+                                    name: string;
+                                    area: string | number;
+                                    unit: string | null;
+                                }[];
+                            };
+                        };
                         meta: {
                             requestId: string;
                         };
@@ -8520,7 +8590,27 @@ export interface operations {
                         /** @constant */
                         success: true;
                         data: {
-                            items: components["schemas"]["Project"][];
+                            items: (components["schemas"]["Project"] & {
+                                landUse: {
+                                    configured: boolean;
+                                    needsReview: boolean;
+                                    purchasedArea: string | null;
+                                    nonPlotArea: string | null;
+                                    netPlotArea: string | null;
+                                    plannedPlotArea: string | null;
+                                    unallocatedArea: string | null;
+                                    allocatedArea: string | null;
+                                    remainingAvailableArea: string | null;
+                                    wastagePercentage: string | null;
+                                    areaUnit: string | null;
+                                    marlaSquareFeet: string | null;
+                                    allocations: {
+                                        name: string;
+                                        area: string | number;
+                                        unit: string | null;
+                                    }[];
+                                };
+                            })[];
                             pagination: {
                                 page: number;
                                 limit: number;
@@ -8652,9 +8742,12 @@ export interface operations {
                     timezone?: string;
                     plannedPlotCount?: number;
                     purchasedArea?: string | null;
+                    marlaSquareFeet?: ("225" | "250" | "272.25") | null;
                     nonPlotAreas?: {
                         name: string;
                         area: string;
+                        /** @enum {string} */
+                        unit?: "marla" | "kanal" | "sq ft" | "sq yd" | "sq m" | "acre" | "hectare";
                     }[];
                     plannedPlotArea?: string;
                     /** @enum {string} */
@@ -8674,7 +8767,27 @@ export interface operations {
                     "application/json": {
                         /** @constant */
                         success: true;
-                        data: components["schemas"]["Project"];
+                        data: components["schemas"]["Project"] & {
+                            landUse: {
+                                configured: boolean;
+                                needsReview: boolean;
+                                purchasedArea: string | null;
+                                nonPlotArea: string | null;
+                                netPlotArea: string | null;
+                                plannedPlotArea: string | null;
+                                unallocatedArea: string | null;
+                                allocatedArea: string | null;
+                                remainingAvailableArea: string | null;
+                                wastagePercentage: string | null;
+                                areaUnit: string | null;
+                                marlaSquareFeet: string | null;
+                                allocations: {
+                                    name: string;
+                                    area: string | number;
+                                    unit: string | null;
+                                }[];
+                            };
+                        };
                         meta: {
                             requestId: string;
                         };
@@ -8775,7 +8888,38 @@ export interface operations {
                     "application/json": {
                         /** @constant */
                         success: true;
-                        data: components["schemas"]["Project"];
+                        data: {
+                            configured: boolean;
+                            plannedPlotCount: number | null;
+                            plannedPlotArea: string | null;
+                            plotAreaUnit: string | null;
+                            usedPlotCount: number;
+                            usedPlotArea: string | null;
+                            remainingPlotCount: number | null;
+                            remainingPlotArea: string | null;
+                            unmatchedPlotCount: number;
+                            unmatchedUnits: string[];
+                            landUse: {
+                                configured: boolean;
+                                needsReview: boolean;
+                                purchasedArea: string | null;
+                                nonPlotArea: string | null;
+                                netPlotArea: string | null;
+                                plannedPlotArea: string | null;
+                                unallocatedArea: string | null;
+                                allocatedArea: string | null;
+                                remainingAvailableArea: string | null;
+                                wastagePercentage: string | null;
+                                areaUnit: string | null;
+                                marlaSquareFeet: string | null;
+                                allocations: {
+                                    name: string;
+                                    area: string | number;
+                                    unit: string | null;
+                                }[];
+                            };
+                            needsReview: boolean;
+                        };
                         meta: {
                             requestId: string;
                         };
@@ -18226,9 +18370,7 @@ export interface operations {
                     legalFees?: string;
                     /** @default 0 */
                     brokerage?: string;
-                    /** @default 0 */
                     otherCosts?: string;
-                    /** @default [] */
                     expenseItems?: {
                         id?: string;
                         name: string;
@@ -18491,9 +18633,7 @@ export interface operations {
                     legalFees?: string;
                     /** @default 0 */
                     brokerage?: string;
-                    /** @default 0 */
                     otherCosts?: string;
-                    /** @default [] */
                     expenseItems?: {
                         id?: string;
                         name: string;
@@ -18611,21 +18751,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @default [] */
-                    expenseItems?: {
-                        id?: string;
-                        name: string;
-                        /** @default Renovation & Building */
-                        category?: string;
-                        amount: string;
-                    }[];
-                    taxes?: string;
-                    legalFees?: string;
-                    brokerage?: string;
-                    otherCosts?: string;
-                    notes?: string;
-                    /** Format: date-time */
-                    expectedUpdatedAt?: string;
+                    [key: string]: unknown;
                 };
             };
         };
@@ -19395,21 +19521,250 @@ export interface operations {
             };
         };
     };
-    get__projects__projectId_expenses: {
+    get__projects__projectId_expense_settings: {
         parameters: {
-            query?: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation. Monetary model fields are decimal strings. Lists with pagination return items and pagination inside data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            categories: {
+                                name: string;
+                                /** @enum {string} */
+                                appliesTo: "GENERAL" | "PROPERTY" | "BOTH";
+                                accountId: string | null;
+                            }[];
+                            cash: {
+                                id: string;
+                                name: string;
+                            } | null;
+                            banks: {
+                                accountId: string;
+                                name: string;
+                            }[];
+                            recordedCategories: string[];
+                        };
+                        meta: {
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid, expired or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Permission, origin or separation-of-duties denial */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Record missing or outside project scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Workflow, uniqueness or concurrency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation or business rule failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Distributed rate limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    patch__projects__projectId_expense_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    categories: {
+                        name: string;
+                        /** @enum {string} */
+                        appliesTo: "BOTH" | "GENERAL" | "PROPERTY";
+                        accountId: string | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Successful operation. Monetary model fields are decimal strings. Lists with pagination return items and pagination inside data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            categories: {
+                                name: string;
+                                /** @enum {string} */
+                                appliesTo: "GENERAL" | "PROPERTY" | "BOTH";
+                                accountId: string | null;
+                            }[];
+                        };
+                        meta: {
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid, expired or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Permission, origin or separation-of-duties denial */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Record missing or outside project scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Workflow, uniqueness or concurrency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation or business rule failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Distributed rate limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get__projects__projectId_expense_history: {
+        parameters: {
+            query: {
                 page?: number;
                 limit?: number;
-                search?: string;
-                status?: string;
-                from?: string;
-                to?: string;
                 sort?: "asc" | "desc";
-                accountId?: string;
+                source: "PURCHASE" | "SALE";
                 unitId?: string;
-                purchaseId?: string;
-                category?: string;
-                treatment?: "OPERATING" | "CAPITALIZED";
             };
             header?: never;
             path: {
@@ -19429,7 +19784,17 @@ export interface operations {
                         /** @constant */
                         success: true;
                         data: {
-                            items: components["schemas"]["Project"][];
+                            items: {
+                                id: string;
+                                reference: string;
+                                date: string;
+                                status: string;
+                                amount: components["schemas"]["Money"];
+                                unit: {
+                                    number: string;
+                                } | null;
+                                items: Record<string, never>[];
+                            }[];
                             pagination: {
                                 page: number;
                                 limit: number;
@@ -19517,10 +19882,145 @@ export interface operations {
             };
         };
     };
+    get__projects__projectId_expenses: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                search?: string;
+                status?: string;
+                from?: string;
+                to?: string;
+                sort?: "asc" | "desc";
+                accountId?: string;
+                unitId?: string;
+                purchaseId?: string;
+                category?: string;
+                expenseType?: "GENERAL" | "PROPERTY";
+                treatment?: "OPERATING" | "CAPITALIZED";
+                method?: "CASH" | "BANK_TRANSFER" | "CHEQUE" | "CARD" | "OTHER";
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation. Monetary model fields are decimal strings. Lists with pagination return items and pagination inside data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            items: (components["schemas"]["Expense"] & {
+                                /** @enum {string} */
+                                expenseType: "GENERAL" | "PROPERTY";
+                            })[];
+                            pagination: {
+                                page: number;
+                                limit: number;
+                                total: number;
+                                totalPages: number;
+                            };
+                            summary: {
+                                total: components["schemas"]["Money"];
+                                property: components["schemas"]["Money"];
+                                general: components["schemas"]["Money"];
+                                today: components["schemas"]["Money"];
+                            };
+                        };
+                        meta: {
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid, expired or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Permission, origin or separation-of-duties denial */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Record missing or outside project scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Workflow, uniqueness or concurrency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation or business rule failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Distributed rate limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     post__projects__projectId_expenses: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
             path: {
                 projectId: string;
             };
@@ -19529,11 +20029,15 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
+                    expenseType?: "GENERAL" | "PROPERTY";
+                    paidTo?: string | null;
+                    documentId?: string | null;
                     purchaseId?: string | null;
                     unitId?: string | null;
                     vendorId?: string | null;
                     /** Format: uuid */
-                    expenseAccountId: string;
+                    expenseAccountId?: string;
                     /** Format: uuid */
                     paymentAccountId: string;
                     category: string;
@@ -19544,7 +20048,6 @@ export interface operations {
                     treatment?: "OPERATING" | "CAPITALIZED";
                     description: string;
                     amount: string;
-                    /** Format: date-time */
                     incurredAt: string;
                     /** @enum {string} */
                     method: "CASH" | "BANK_TRANSFER" | "CHEQUE" | "CARD" | "OTHER";
@@ -24327,6 +24830,13 @@ export interface operations {
                 accountId?: string;
                 vendorId?: string;
                 assignedTo?: string;
+                unitId?: string;
+                expenseType?: "GENERAL" | "PROPERTY";
+                category?: string;
+                method?: "CASH" | "BANK_TRANSFER" | "CHEQUE" | "CARD" | "OTHER";
+                expenseStatus?: "ALL" | "POSTED" | "REVERSED";
+                search?: string;
+                sort?: "asc" | "desc";
                 granularity?: "daily" | "weekly" | "monthly";
             };
             header?: never;
@@ -24505,6 +25015,18 @@ export interface operations {
                         vendorId?: string;
                         /** Format: uuid */
                         assignedTo?: string;
+                        /** Format: uuid */
+                        unitId?: string;
+                        /** @enum {string} */
+                        expenseType?: "GENERAL" | "PROPERTY";
+                        category?: string;
+                        /** @enum {string} */
+                        method?: "CASH" | "BANK_TRANSFER" | "CHEQUE" | "CARD" | "OTHER";
+                        /** @enum {string} */
+                        expenseStatus?: "ALL" | "POSTED" | "REVERSED";
+                        search?: string;
+                        /** @enum {string} */
+                        sort?: "asc" | "desc";
                         /** @enum {string} */
                         granularity?: "daily" | "weekly" | "monthly";
                     };

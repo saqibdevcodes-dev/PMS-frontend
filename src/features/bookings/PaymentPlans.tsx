@@ -6,7 +6,7 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import Decimal from 'decimal.js';
 import { api } from '../../lib/api';
 import { asRows, row, type Page, type Row } from '../../lib/types';
-import { bookingIdentity, date, humanize } from '../../lib/format';
+import { bookingIdentity, date, humanize, installmentLabel } from '../../lib/format';
 import { usePreferences } from '../../stores/preferences';
 import { can } from '../../stores/auth';
 import { queryClient } from '../../lib/query';
@@ -99,7 +99,7 @@ function PaymentPlanWorkspace() {
   return (
     <>
       <PageHeading
-        title="Payment plans"
+        title="Installment plans"
         description="Choose Full Payment or Installment Plan when creating a booking. Manage the remaining payments here."
         actions={
           can('bookings.create') ? (
@@ -218,7 +218,7 @@ function PaymentPlanWorkspace() {
               <section className="panel payment-schedule-card">
                 <header className="workspace-card-heading">
                   <div>
-                    <h2>{t('Payment schedule')}</h2>
+                    <h2>{t('Installment plan')}</h2>
                     <p>
                       {installments.length} {installments.length === 1 ? 'payment' : 'payments'} ·{' '}
                       {t('Verified payments update this schedule automatically.')}
@@ -229,12 +229,16 @@ function PaymentPlanWorkspace() {
                     size="small"
                     onClick={() => setPrintTarget('schedule')}
                   >
-                    <Printer size={15} /> {t('Print payment plan')}
+                    <Printer size={15} /> {t('Print installment plan')}
                   </Button>
                 </header>
                 <DataTable
                   data={installments}
                   columns={['label', 'dueDate', 'amount', 'paid', 'outstanding']}
+                  columnLabels={{ label: 'Installment' }}
+                  renderCell={(column, item) =>
+                    column === 'label' ? installmentLabel(item.label) : undefined
+                  }
                   controls={false}
                   actions={(item) => (
                     <div className="payment-row-actions">
@@ -295,11 +299,11 @@ function PaymentPlanWorkspace() {
                       <Money value={nextDue.outstanding} />
                     </strong>
                     <p>
-                      {String(nextDue.label)} · {date(nextDue.dueDate)}
+                      {installmentLabel(nextDue.label)} · {date(nextDue.dueDate)}
                     </p>
                   </>
                 ) : (
-                  <p>{t('There are no outstanding scheduled payments.')}</p>
+                  <p>{t('There are no remaining installments.')}</p>
                 )}
                 {can('bookings.read') && (
                   <Link className="text-link" to={'/bookings?record=' + bookingId}>
@@ -319,11 +323,11 @@ function PaymentPlanWorkspace() {
                       <>
                         <p>
                           <strong>
-                            {t('Down payment')}: <Money value={booking.data.downPayment} />
+                            {t('Advance payment')}: <Money value={booking.data.downPayment} />
                           </strong>
                           {t(
                             collected.lt(String(booking.data.downPayment))
-                              ? 'Record and verify the down payment to unlock schedule changes.'
+                              ? 'Record and verify the advance payment before changing the installment plan.'
                               : 'You can change the remaining unpaid installments.',
                           )}{' '}
                           {t('Paid and partly paid installments are always kept.')}
@@ -361,7 +365,7 @@ function PaymentPlanWorkspace() {
           >
             <header className="workspace-card-heading">
               <div>
-                <span className="workspace-eyebrow">{t('Payment plan')}</span>
+                <span className="workspace-eyebrow">{t('Payment terms')}</span>
                 <h2>{t('Change remaining installments')}</h2>
                 <p>{t('Review the new dates and amounts before saving.')}</p>
               </div>
@@ -426,7 +430,7 @@ function PaymentPlanWorkspace() {
                 {t('Cancel')}
               </Button>
               <Button type="submit" busy={save.isPending} disabled={!preview.length}>
-                Save Payment Plan
+                Save Installment Plan
               </Button>
             </div>
           </form>

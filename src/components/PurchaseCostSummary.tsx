@@ -18,7 +18,7 @@ export function PurchaseCostSummary() {
   });
   const extras = amounts.slice(1).reduce((total, value) => total.plus(value), new Decimal(0));
   return (
-    <section className="purchase-cost-summary form-full" aria-label={t('Acquisition cost summary')}>
+    <section className="purchase-cost-summary form-full" aria-label={t('Purchase cost summary')}>
       <div>
         <span>{t('Purchase price')}</span>
         <strong>
@@ -26,13 +26,13 @@ export function PurchaseCostSummary() {
         </strong>
       </div>
       <div>
-        <span>{t('Additional acquisition costs')}</span>
+        <span>{t('Additional purchase costs')}</span>
         <strong>
           <Money value={extras} />
         </strong>
       </div>
       <div>
-        <span>{t('Total acquisition cost')}</span>
+        <span>{t('Total purchase cost')}</span>
         <strong>
           <Money value={extras.plus(amounts[0]!)} />
         </strong>

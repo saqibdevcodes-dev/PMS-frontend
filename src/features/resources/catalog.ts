@@ -1,5 +1,4 @@
 import {
-  LayoutDashboard,
   Building2,
   Grid2X2,
   Users,
@@ -14,11 +13,7 @@ import {
   Undo2,
   KeyRound,
   Files,
-  ChartNoAxesCombined,
-  Settings2,
-  CircleUserRound,
   ListTodo,
-  Bell,
   SlidersHorizontal,
   Landmark,
   FileSpreadsheet,
@@ -46,8 +41,8 @@ export type Resource = {
 export const resources: Resource[] = [
   {
     slug: 'accounting-periods',
-    label: 'Accounting periods',
-    singular: 'accounting period',
+    label: 'Financial periods',
+    singular: 'financial period',
     api: 'accounting-periods',
     icon: CalendarRange,
     group: 'Accounts & administration',
@@ -67,7 +62,15 @@ export const resources: Resource[] = [
     views: true,
     permission: 'projects.read',
     description: 'Create and manage your property developments.',
-    columns: ['name', 'location', 'features', 'paymentRules', 'regionalSettings', 'createdAt'],
+    columns: [
+      'name',
+      'location',
+      'features',
+      'paymentRules',
+      'saleableLand',
+      'regionalSettings',
+      'createdAt',
+    ],
   },
   {
     slug: 'inventory',
@@ -117,8 +120,8 @@ export const resources: Resource[] = [
   },
   {
     slug: 'payment-plans',
-    label: 'Payment plans',
-    singular: 'payment plan',
+    label: 'Installment plans',
+    singular: 'installment plan',
     api: 'payment-plans',
     icon: SlidersHorizontal,
     group: 'Sales & customers',
@@ -224,7 +227,7 @@ export const resources: Resource[] = [
     icon: Landmark,
     group: 'Accounts & administration',
     permission: 'finance.read',
-    description: 'Review and manage asset, liability, equity, revenue and expense ledger accounts.',
+    description: 'Manage asset, liability, equity, revenue and expense accounts.',
     columns: ['code', 'name', 'type', 'category', 'parentId', 'active'],
   },
   {
@@ -235,7 +238,7 @@ export const resources: Resource[] = [
     icon: FileSpreadsheet,
     group: 'Accounts & administration',
     permission: 'finance.read',
-    description: 'Post and review double-entry vouchers and immutable journal entries.',
+    description: 'Post vouchers and review journal entries.',
     columns: ['reference', 'description', 'postedAt'],
   },
   {
@@ -268,8 +271,7 @@ export const resources: Resource[] = [
     icon: HandCoins,
     group: 'Accounts & administration',
     permission: 'finance.read',
-    description:
-      'Pay suppliers, allocate partial payments to purchases and preserve voucher history.',
+    description: 'Pay suppliers, apply partial payments to purchases and keep payment vouchers.',
     columns: ['reference', 'vendor', 'purchase', 'amount', 'paidAt', 'method', 'status'],
   },
   {
@@ -280,8 +282,7 @@ export const resources: Resource[] = [
     icon: ReceiptText,
     group: 'Accounts & administration',
     permission: 'finance.read',
-    description:
-      'Add itemized expenses to sale-property drafts before their investment cost is finalized.',
+    description: 'Record property expenses and view the related vouchers.',
     columns: [
       'reference',
       'category',
@@ -302,7 +303,7 @@ export const resources: Resource[] = [
     icon: Users,
     group: 'Accounts & administration',
     permission: 'finance.read',
-    description: 'Manage business partners and view each partner’s dedicated capital balance.',
+    description: 'Manage partners and view their capital balances.',
     columns: [
       'name',
       'phone',
@@ -321,7 +322,7 @@ export const resources: Resource[] = [
     icon: Coins,
     group: 'Accounts & administration',
     permission: 'finance.read',
-    description: 'Post partner contributions and withdrawals through balanced accounting vouchers.',
+    description: 'Record partner investments and withdrawals using accounting vouchers.',
     columns: ['reference', 'partner', 'kind', 'amount', 'transactedAt', 'description', 'status'],
   },
   {
@@ -332,8 +333,7 @@ export const resources: Resource[] = [
     icon: Building2,
     group: 'Accounts & administration',
     permission: 'finance.read',
-    description:
-      'Record property acquisitions for resale or development, review costs and post seller obligations.',
+    description: 'Record property purchases, review costs and post amounts owed to sellers.',
     columns: [
       'title',
       'unit',
@@ -383,7 +383,7 @@ export const resources: Resource[] = [
   },
   {
     slug: 'audit',
-    label: 'Audit trail',
+    label: 'Activity log',
     singular: 'audit record',
     api: 'audit',
     icon: ListTodo,
@@ -392,74 +392,6 @@ export const resources: Resource[] = [
     description: 'See who changed each record and when.',
     columns: ['action', 'actorId', 'entityId', 'createdAt'],
   },
-];
-export const specialNav = [
-  {
-    slug: 'dashboard',
-    label: 'Overview',
-    icon: LayoutDashboard,
-    group: 'Workspace',
-    permission: 'reports.read',
-  },
-  {
-    slug: 'property-lifecycle',
-    label: 'Property Lifecycle',
-    icon: Coins,
-    group: 'Workspace',
-    permission: 'reports.read',
-  },
-  // { slug: 'my-work', label: 'My work', icon: ListTodo, group: 'Workspace', permission: '' },
-  {
-    slug: 'documents',
-    label: 'Documents',
-    icon: Files,
-    group: 'Accounts & administration',
-    permission: 'documents.read',
-  },
-  {
-    slug: 'reports',
-    label: 'Reports',
-    icon: ChartNoAxesCombined,
-    group: 'Accounts & administration',
-    permission: 'reports.read',
-  },
-  {
-    slug: 'settings',
-    label: 'Settings',
-    icon: Settings2,
-    group: 'Administration',
-    permission: 'projects.read',
-  },
-  { slug: 'notifications', label: 'Notifications', icon: Bell, group: 'Personal', permission: '' },
-  {
-    slug: 'profile',
-    label: 'My profile',
-    icon: CircleUserRound,
-    group: 'Personal',
-    permission: '',
-  },
-];
-// Keep the property-purchases resource for the lifecycle workflow, but omit its standalone page.
-export const primarySlugs = new Set([
-  'projects',
-  'inventory',
-  'customers',
-  'bookings',
-  'payment-plans',
-  'collections',
-  'recovery',
-  'transfers',
-  'possessions',
-  'journals',
-  'accounting-periods',
-  'vendors',
-  'expenses',
-  'users',
-]);
-export const navItems = [
-  ...specialNav.slice(0, 2),
-  ...resources.filter((r) => primarySlugs.has(r.slug)),
-  ...specialNav.slice(2),
 ];
 export const resourcePath = (r: Resource) => (r.global ? '/' + r.api : projectRoot + '/' + r.api);
 const stateRules: Record<string, string[]> = {
@@ -511,10 +443,11 @@ export function actionsFor(resource: Resource, record?: Row) {
         op.method !== 'get' &&
         !(resource.slug === 'projects' && op.method === 'delete') &&
         !op.path.includes('/portal') &&
+        !op.path.endsWith('/property-purchases/{id}/expenses') &&
         (record
           ? resource.slug === 'projects'
             ? op.path === '/projects/{projectId}'
-              : op.path.startsWith(path + '/{id}')
+            : op.path.startsWith(path + '/{id}')
           : op.path === path ||
             (op.path.startsWith(path + '/') &&
               !op.path.slice(path.length).includes('{id}') &&
@@ -537,13 +470,25 @@ export function actionTitle(op: Operation, resource?: Resource) {
   if (tail === 'verify-fee') return 'Verify transfer fee';
   if (tail === 'complete' && resource?.slug === 'transfers') return 'Complete transfer';
   if (tail === 'reverse' && resource?.slug === 'collections') return 'Reverse payment';
+  if (
+    resource?.slug === 'collections' &&
+    op.method === 'post' &&
+    op.path === resourcePath(resource)
+  )
+    return 'Receive payment';
+  if (
+    resource?.slug === 'supplier-payments' &&
+    op.method === 'post' &&
+    tail === 'supplier-payments'
+  )
+    return 'Make payment';
   if (op.method === 'patch') return 'Edit ' + (resource?.singular ?? 'record');
   if (op.method === 'delete') return resource ? 'Delete ' + resource.singular : 'Revoke session';
   const names: Record<string, string> = {
     verify: 'Verify payment',
     confirm: 'Confirm booking',
     reverse: 'Reverse entry',
-    'allocate-advance': 'Allocate advance',
+    'allocate-advance': 'Adjust advance payment',
     'list-for-sale': 'List for sale',
     issue: 'Issue clearance certificate',
     complete: 'Complete workflow',
@@ -553,7 +498,7 @@ export function actionTitle(op: Operation, resource?: Resource) {
     activities: 'Add activity',
     price: 'Change price',
     status: 'Change availability',
-    reschedule: 'Save payment plan',
+    reschedule: 'Save installment plan',
     nominees: 'Add nominee',
     'revoke-sessions': 'Revoke all sessions',
     'reset-password': 'Send password reset',

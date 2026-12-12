@@ -4,6 +4,39 @@ import { t } from './i18n';
 
 type Detail = { path: (string | number)[]; message: string };
 
+const messageLabels: Record<string, string> = {
+  'The total acquisition cost is too large.': 'The total purchase cost is too large.',
+  'The acquisition ledger accounts must be active and have the correct account type.':
+    'The purchase ledger accounts must be active and use the correct account type.',
+  'This property has acquisition history. Keep it in the inventory for financial reference.':
+    'Keep this property in inventory because it has purchase records.',
+  'Vendor references must belong to this project.': 'Choose a supplier from this project.',
+  'Vendor ledger requires vendorId.': 'Choose a supplier to view the supplier ledger.',
+  'Operating expenses require an active expense account.':
+    'Running expenses require an active expense account.',
+  'Enter the broker name when a brokerage fee is set.':
+    'Enter the property dealer’s name when you add a commission.',
+  'Enter the down payment, installment count, frequency and first due date.':
+    'Enter the advance payment, number of installments, payment frequency and first due date.',
+  'Record and verify the down payment before changing the remaining schedule.':
+    'Record and verify the advance payment before changing the installment plan.',
+  'The outstanding amount changed. Refresh the schedule before recording payment.':
+    'The remaining balance changed. Refresh the installment plan before recording payment.',
+  'All scheduled dues must be cleared.': 'Pay all scheduled amounts before continuing.',
+  'Deductions cannot exceed cleared collections.': 'Deductions cannot exceed cleared payments.',
+  'Deduction exceeds collections.': 'The deduction exceeds the payments received.',
+  'Collections changed; a new cancellation calculation is required.':
+    'Payments changed. Recalculate the refund before cancelling.',
+  'No posted property acquisition inventory account exists yet.':
+    'There is no posted property inventory account yet.',
+};
+
+function displayMessage(message: string) {
+  const minimum = /^Down payment must be at least (.+)$/.exec(message);
+  if (minimum) return t('Advance payment must be at least {amount}', { amount: minimum[1] });
+  return t(Object.hasOwn(messageLabels, message) ? messageLabels[message] : message);
+}
+
 function friendlyValidation(detail: Detail) {
   const { message, path } = detail;
   if (/received (undefined|null)$/.test(message)) return t('Enter a value.');
@@ -30,7 +63,7 @@ function friendlyValidation(detail: Detail) {
       : t('Enter {0} or less.', values);
   }
   if (/^Invalid input: expected/.test(message)) return t('Enter a valid value.');
-  return t(message);
+  return displayMessage(message);
 }
 
 export function validationDetails(error: unknown): Detail[] {
@@ -55,7 +88,8 @@ export function detailMessage(detail: Detail) {
 
 export function errorDescription(error: unknown) {
   let title = t('Something needs your attention');
-  let message = error instanceof Error ? t(error.message) : t('Unable to load this information.');
+  let message =
+    error instanceof Error ? displayMessage(error.message) : t('Unable to load this information.');
   const issues = validationDetails(error);
   let details = issues.map(detailMessage);
   if (error instanceof ApiError) {

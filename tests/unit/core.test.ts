@@ -5,7 +5,8 @@ import { formatRelationOption } from '../../src/components/RelationSelect';
 import { parseCsv } from '../../src/lib/csv';
 import { normalize, validator } from '../../src/lib/schema';
 import { operation } from '../../src/lib/contract';
-import { allowedAction, navItems, resources } from '../../src/features/resources/catalog';
+import { navigationPages } from '../../src/lib/navigation';
+import { allowedAction, resources } from '../../src/features/resources/catalog';
 import { useAuth } from '../../src/stores/auth';
 import { formatPhone, isValidPhone } from '../../src/lib/phone';
 import type { User } from '../../src/lib/types';
@@ -153,7 +154,7 @@ describe('customer phone fields', () => {
 });
 describe('expense navigation', () => {
   it('exposes the dedicated expenses page in primary navigation', () => {
-    expect(navItems.some((item) => item.slug === 'expenses')).toBe(true);
+    expect(navigationPages.some((item) => item.to === '/expenses')).toBe(true);
   });
 });
 describe('CSV inventory imports', () => {

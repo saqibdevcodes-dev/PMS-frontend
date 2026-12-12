@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { asRows, row, type Row } from '../../lib/types';
@@ -51,7 +52,7 @@ export function PropertyFinancialSummary({ unitId }: { unitId: string }) {
     <div className="detail-section">
       {Object.keys(purchase).length > 0 && (
         <>
-          <h4>Purchase and supplier position</h4>
+          <h4>Purchase and Supplier Payments</h4>
           <FinancialCards
             values={{
               purchasePrice: purchase.purchasePrice,
@@ -68,6 +69,7 @@ export function PropertyFinancialSummary({ unitId }: { unitId: string }) {
         </>
       )}
       <h4>Property costs and expenses</h4>
+      <Link to={'/expenses?unitId=' + encodeURIComponent(unitId)}>View property expenses</Link>
       <FinancialCards
         values={{
           operatingExpenses: expenses.operating ?? '0.00',
@@ -81,7 +83,7 @@ export function PropertyFinancialSummary({ unitId }: { unitId: string }) {
       />
       {Object.keys(sale).length > 0 && (
         <>
-          <h4>Sale and customer position</h4>
+          <h4>Sale and Customer Payments</h4>
           <FinancialCards
             values={{
               saleAmount: sale.saleAmount,

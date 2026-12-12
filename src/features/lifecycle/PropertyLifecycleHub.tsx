@@ -1,3 +1,4 @@
+import { PlotCapacityNotice } from '../../components/PlotCapacityNotice';
 import { can } from '../../stores/auth';
 import { ProjectRequired, Unauthorized } from '../resources/ResourcePage';
 import { MoneyInput } from '../../components/MoneyInput';
@@ -6,7 +7,7 @@ import { SellingExpenses, type SellingExpenseItem } from '../../components/Selli
 import Decimal from 'decimal.js';
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Building2,
   TrendingUp,
@@ -26,18 +27,22 @@ import {
   Lock,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api, ApiError } from '../../lib/api';
+import { api, ApiError, queryString } from '../../lib/api';
+import { createOperation } from '../../lib/navigation';
+import { confirmDiscard, useUnsavedChanges } from '../../hooks/use-unsaved';
 import { usePreferences } from '../../stores/preferences';
 import { t, useLocale } from '../../lib/i18n';
 import { date, money, moneyWithWords } from '../../lib/format';
 import {
   Button,
-  Modal,
+  SideSheet,
+  ModalClose,
   PageHeading,
   Skeleton,
   EmptyState,
   ErrorState,
   Badge,
+  SheetActions,
 } from '../../components/ui';
 import { PropertyPurchaseWizard } from '../resources/PropertyPurchaseWizard';
 import { JournalVoucher } from '../resources/JournalVoucher';
@@ -75,6 +80,9 @@ interface LifecycleDeal {
     total: string;
   };
   totalCost: string;
+  propertyCost?: string;
+  capitalizedExpenses?: string;
+  operatingExpenses?: string;
   totalDealCost?: string;
   sellingBrokerage?: string;
   sellingExpenses?: { total: string; items: SellingExpenseItem[] };
@@ -124,6 +132,7 @@ export default function PropertyLifecycleHub() {
   const projectId = usePreferences((s) => s.projectId);
   const preferredCurrency = usePreferences((s) => s.currency) || 'PKR';
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
 
   // Active Tab: ALL, DRAFT (Steps 1-3), LISTED (Step 4), BOOKED (Step 5), SOLD (Step 6)
@@ -133,7 +142,14 @@ export default function PropertyLifecycleHub() {
   const [searchQuery, setSearchQuery] = useState('');
 
   // Modals & Action States
-  const [showAddPurchaseModal, setShowAddPurchaseModal] = useState(false);
+  const canBuy = can('finance.post') && can('finance.read');
+  const showAddPurchaseModal = canBuy && params.get('create') === '1';
+  function setShowAddPurchaseModal(open: boolean) {
+    const next = new URLSearchParams(params);
+    if (open) next.set('create', '1');
+    else next.delete('create');
+    setParams(next, { replace: !open });
+  }
   const [editingPurchase, setEditingPurchase] = useState<LifecycleDeal | null>(null);
   const [listingDeal, setListingDeal] = useState<LifecycleDeal | null>(null);
   const [askingPriceInput, setAskingPriceInput] = useState('');
@@ -141,6 +157,11 @@ export default function PropertyLifecycleHub() {
   const [finalAskingPrice, setFinalAskingPrice] = useState('');
   const [inspectDeal, setInspectDeal] = useState<LifecycleDeal | null>(null);
   const [voucherIdToPrint, setVoucherIdToPrint] = useState<string | null>(null);
+  const listingDirty = Boolean(
+    listingDeal && askingPriceInput !== (listingDeal.unit?.listedPrice || ''),
+  );
+  const finalizingDirty = Boolean(finalizingDeal && finalAskingPrice);
+  useUnsavedChanges(listingDirty || finalizingDirty);
 
   // Fetch full unified lifecycle dataset
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery<DealsResponse>({
@@ -216,7 +237,7 @@ export default function PropertyLifecycleHub() {
       });
     },
     onSuccess: () => {
-      toast.success('Property successfully listed for sale in available inventory!');
+      toast.success('Property listed for sale.');
       setListingDeal(null);
       setAskingPriceInput('');
       queryClient.invalidateQueries({ queryKey: ['deal-profitability'] });
@@ -240,7 +261,7 @@ export default function PropertyLifecycleHub() {
       );
       if (!new Decimal(purchase.total).eq(deal.totalCost))
         throw new Error(
-          'Purchase costs changed. Refresh the lifecycle and review the current amount before finalizing.',
+          'Purchase costs changed. Refresh the page and review the amount before finalizing.',
         );
       await api(`/projects/${projectId}/property-purchases/${deal.id}/post`, {
         method: 'POST',
@@ -282,8 +303,8 @@ export default function PropertyLifecycleHub() {
   return (
     <div className="lifecycle-page">
       <PageHeading
-        eyebrow={t('Property portfolio')}
-        title={t('Property lifecycle')}
+        eyebrow={t('Properties')}
+        title={t('Property management')}
         description={t(
           'Track each property from purchase to sale, with costs and the next action in one place.',
         )}
@@ -311,6 +332,7 @@ export default function PropertyLifecycleHub() {
           </>
         }
       />
+      <PlotCapacityNotice />
       <section className="lifecycle-guide" aria-label={t('Purchase to sale workflow')}>
         <div className="lifecycle-guide-heading">
           <h2>{t('From purchase to sale')}</h2>
@@ -322,20 +344,20 @@ export default function PropertyLifecycleHub() {
               {
                 key: 'DRAFT',
                 title: 'Purchase & costs',
-                description: 'Record the seller, add expenses, then finalize the investment.',
+                description:
+                  'Record the seller and purchase agreement, then finalize the investment.',
                 count: counts.draftCount,
               },
               {
                 key: 'UNLISTED',
                 title: 'Ready to list',
-                description:
-                  'Investment finalized. Set an asking price to make the property available.',
+                description: 'Purchase costs are final. Set a demand price to list the property.',
                 count: counts.unlistedCount,
               },
               {
                 key: 'LISTED',
                 title: 'Available for sale',
-                description: 'Set an asking price and create a customer booking.',
+                description: 'Set a demand price and create a customer booking.',
                 count: counts.listedCount,
               },
               {
@@ -347,7 +369,7 @@ export default function PropertyLifecycleHub() {
               {
                 key: 'SOLD',
                 title: 'Sold & closed',
-                description: 'Review the sale value, collections and final profit.',
+                description: 'Review the sale amount, payments received and profit.',
                 count: counts.soldCount,
               },
             ] as const
@@ -446,7 +468,7 @@ export default function PropertyLifecycleHub() {
             >
               {summary.averageMarginPercent}% ROI
             </span>
-            <span style={{ fontSize: '11px' }}>({summary.availableCount} in portfolio)</span>
+            <span style={{ fontSize: '11px' }}>({summary.availableCount} unsold)</span>
           </div>
         </div>
       </div>
@@ -552,7 +574,7 @@ export default function PropertyLifecycleHub() {
           <div style={{ padding: '40px 20px' }}>
             <EmptyState
               compact
-              title="No properties in this lifecycle stage"
+              title="No properties at this stage"
               description={
                 searchQuery || activeTab !== 'ALL'
                   ? t('Try another search or choose All properties.')
@@ -710,7 +732,7 @@ export default function PropertyLifecycleHub() {
                               {deal.salePrice != null
                                 ? t('Contract value')
                                 : price != null
-                                  ? t('Asking price')
+                                  ? t('Demand price')
                                   : t('Not priced yet')}
                             </span>
                             {deal.buyer && (
@@ -768,7 +790,7 @@ export default function PropertyLifecycleHub() {
                                   onClick={() => setEditingPurchase(deal)}
                                 >
                                   <Receipt size={13} />
-                                  {t('Edit purchase & costs')}
+                                  {t('Edit purchase draft')}
                                 </Button>
                               </>
                             )}
@@ -797,7 +819,7 @@ export default function PropertyLifecycleHub() {
                                   }}
                                 >
                                   <Tag size={13} />
-                                  {t('Set asking price')}
+                                  {t('Set demand price')}
                                 </Button>
                               </>
                             )}
@@ -811,16 +833,6 @@ export default function PropertyLifecycleHub() {
                               >
                                 <ArrowUpRight size={13} />
                                 {t('View booking')}
-                              </Button>
-                            )}
-                            {!isSold && !isDraft && can('finance.post') && (
-                              <Button
-                                size="small"
-                                variant="secondary"
-                                onClick={() => setEditingPurchase(deal)}
-                              >
-                                <Receipt size={13} />
-                                {t('Edit purchase & costs')}
                               </Button>
                             )}
                             <Button
@@ -848,15 +860,18 @@ export default function PropertyLifecycleHub() {
       </div>
 
       {finalizingDeal && (
-        <Modal
+        <SideSheet
+          size="standard"
           className="lifecycle-dialog"
           open
-          onOpenChange={(open) =>
-            !open && !finalizeInvestmentMutation.isPending && setFinalizingDeal(null)
+          onOpenChange={(open) => !open && setFinalizingDeal(null)}
+          busy={finalizeInvestmentMutation.isPending}
+          beforeClose={async () =>
+            !finalizeInvestmentMutation.isPending && (!finalizingDirty || (await confirmDiscard()))
           }
           title={`${t('Finalize investment')} — ${finalizingDeal.title}`}
           description={t(
-            'Review the investment cost and enter an asking price to list this property for sale.',
+            'Review the investment cost and enter a demand price to list the property.',
           )}
         >
           <div className="modal-body dialog-flow-body">
@@ -870,7 +885,7 @@ export default function PropertyLifecycleHub() {
             </div>
             <div className="form-field">
               <label htmlFor="lifecycle-final-asking-price">
-                {t('Asking price')} ({currency}) *
+                {t('Demand price')} ({currency}) *
               </label>
               <MoneyInput
                 id="lifecycle-final-asking-price"
@@ -879,56 +894,63 @@ export default function PropertyLifecycleHub() {
                 placeholder="e.g. 15000000"
               />
             </div>
-            <div className="dialog-actions">
-              <Button
-                variant="secondary"
-                disabled={finalizeInvestmentMutation.isPending}
-                onClick={() => setFinalizingDeal(null)}
-              >
-                {t('Cancel')}
-              </Button>
-              <Button
-                variant="primary"
-                busy={finalizeInvestmentMutation.isPending}
-                disabled={
-                  !finalAskingPrice ||
-                  !Number.isFinite(Number(finalAskingPrice)) ||
-                  Number(finalAskingPrice) <= 0 ||
-                  finalizeInvestmentMutation.isPending
-                }
-                onClick={() =>
-                  finalizeInvestmentMutation.mutate({
-                    deal: finalizingDeal,
-                    askingPrice: finalAskingPrice,
-                  })
-                }
-              >
-                {t('Finalize and list for sale')}
-              </Button>
-            </div>
+            <SheetActions>
+              <div className="dialog-actions">
+                <ModalClose asChild>
+                  <Button variant="secondary" disabled={finalizeInvestmentMutation.isPending}>
+                    {t('Cancel')}
+                  </Button>
+                </ModalClose>
+                <Button
+                  variant="primary"
+                  busy={finalizeInvestmentMutation.isPending}
+                  disabled={
+                    !finalAskingPrice ||
+                    !Number.isFinite(Number(finalAskingPrice)) ||
+                    Number(finalAskingPrice) <= 0 ||
+                    finalizeInvestmentMutation.isPending
+                  }
+                  onClick={() =>
+                    finalizeInvestmentMutation.mutate({
+                      deal: finalizingDeal,
+                      askingPrice: finalAskingPrice,
+                    })
+                  }
+                >
+                  {t('Finalize and list for sale')}
+                </Button>
+              </div>
+            </SheetActions>
           </div>
-        </Modal>
+        </SideSheet>
       )}
 
       {/* Step 4: Move Property to Selling (Asking Price Dialog) */}
       {listingDeal && (
-        <Modal
+        <SideSheet
+          size="standard"
           className="lifecycle-dialog"
           open
           onOpenChange={(v) => !v && setListingDeal(null)}
-          title={`${t('Set asking price')} — ${listingDeal.title}`}
-          description={`Unit ${listingDeal.unit?.number || ''} — Set the expected selling price (asking price) to make this property active in selling inventory.`}
+          busy={listForSaleMutation.isPending}
+          beforeClose={async () =>
+            !listForSaleMutation.isPending && (!listingDirty || (await confirmDiscard()))
+          }
+          title={`${t('Set demand price')} — ${listingDeal.title}`}
+          description={`Unit ${listingDeal.unit?.number || ''} — Set the demand price to list this property for sale.`}
         >
           <div className="modal-body dialog-flow-body">
             <div className="calc-box-highlight cost-basis-card">
               <div className="cost-basis-heading">
-                <span className="cost-basis-label">Total finalized cost basis</span>
+                <span className="cost-basis-label">Total investment cost</span>
                 <Badge value="Investment Finalized" />
               </div>
-              <strong className="cost-basis-total">{money(listingDeal.totalCost, currency)}</strong>
+              <strong className="cost-basis-total">
+                {money(listingDeal.propertyCost ?? listingDeal.totalCost, currency)}
+              </strong>
               <div className="cost-basis-breakdown">
                 <div>
-                  <span>Buy price</span>
+                  <span>{t('Purchase price')}</span>
                   <strong>{money(listingDeal.buyPrice, currency)}</strong>
                 </div>
                 <div>
@@ -939,9 +961,7 @@ export default function PropertyLifecycleHub() {
             </div>
 
             <div className="form-field">
-              <label htmlFor="lifecycle-asking-price">
-                Expected Selling Price / Asking Price ({currency}) *
-              </label>
+              <label htmlFor="lifecycle-asking-price">Demand Price ({currency}) *</label>
               <MoneyInput
                 id="lifecycle-asking-price"
                 step="0.01"
@@ -950,14 +970,13 @@ export default function PropertyLifecycleHub() {
                 onValueChange={setAskingPriceInput}
               />
               <small style={{ color: 'var(--muted)', marginTop: '4px' }}>
-                This is only your listed asking price. The actual sold price will be confirmed upon
-                closing the deal.
+                Record the agreed sale price when you book the property.
               </small>
             </div>
 
             {Number(askingPriceInput) > 0 && (
               <div
-                className={`calc-box-highlight ${Number(askingPriceInput) >= Number(listingDeal.totalCost) ? 'profit-good' : ''}`}
+                className={`calc-box-highlight ${Number(askingPriceInput) >= Number(listingDeal.totalDealCost ?? listingDeal.totalCost) ? 'profit-good' : ''}`}
               >
                 <div>
                   <div
@@ -969,20 +988,27 @@ export default function PropertyLifecycleHub() {
                     className="projected-profit-value"
                     style={{
                       color:
-                        Number(askingPriceInput) >= Number(listingDeal.totalCost)
+                        Number(askingPriceInput) >=
+                        Number(listingDeal.totalDealCost ?? listingDeal.totalCost)
                           ? 'var(--success)'
                           : 'var(--danger)',
                     }}
                   >
-                    {Number(askingPriceInput) >= Number(listingDeal.totalCost) ? '+' : ''}
+                    {Number(askingPriceInput) >=
+                    Number(listingDeal.totalDealCost ?? listingDeal.totalCost)
+                      ? '+'
+                      : ''}
                     {money(
-                      new Decimal(askingPriceInput).minus(listingDeal.totalCost).toFixed(2),
+                      new Decimal(askingPriceInput)
+                        .minus(listingDeal.totalDealCost ?? listingDeal.totalCost)
+                        .toFixed(2),
                       currency,
                     )}{' '}
                     (
                     {(
-                      ((Number(askingPriceInput) - Number(listingDeal.totalCost)) /
-                        (Number(listingDeal.totalCost) || 1)) *
+                      ((Number(askingPriceInput) -
+                        Number(listingDeal.totalDealCost ?? listingDeal.totalCost)) /
+                        (Number(listingDeal.totalDealCost ?? listingDeal.totalCost) || 1)) *
                       100
                     ).toFixed(1)}
                     % ROI)
@@ -991,30 +1017,34 @@ export default function PropertyLifecycleHub() {
               </div>
             )}
 
-            <div className="dialog-actions">
-              <Button variant="secondary" onClick={() => setListingDeal(null)}>
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                disabled={
-                  !askingPriceInput ||
-                  Number(askingPriceInput) <= 0 ||
-                  listForSaleMutation.isPending
-                }
-                onClick={() =>
-                  listForSaleMutation.mutate({
-                    id: listingDeal.id,
-                    askingPrice: askingPriceInput,
-                  })
-                }
-              >
-                <Tag size={14} />
-                <span>List Property for Sale</span>
-              </Button>
-            </div>
+            <SheetActions>
+              <div className="dialog-actions">
+                <ModalClose asChild>
+                  <Button variant="secondary" disabled={listForSaleMutation.isPending}>
+                    {t('Cancel')}
+                  </Button>
+                </ModalClose>
+                <Button
+                  variant="primary"
+                  disabled={
+                    !askingPriceInput ||
+                    Number(askingPriceInput) <= 0 ||
+                    listForSaleMutation.isPending
+                  }
+                  onClick={() =>
+                    listForSaleMutation.mutate({
+                      id: listingDeal.id,
+                      askingPrice: askingPriceInput,
+                    })
+                  }
+                >
+                  <Tag size={14} />
+                  <span>List Property for Sale</span>
+                </Button>
+              </div>
+            </SheetActions>
           </div>
-        </Modal>
+        </SideSheet>
       )}
 
       {/* Step 1 & 2: Add Property & Purchase Wizard */}
@@ -1043,23 +1073,23 @@ export default function PropertyLifecycleHub() {
 
       {/* Step 6 / Inspector Modal: P&L Waterfall & Full Property History */}
       {inspectDeal && (
-        <Modal
+        <SideSheet
+          size="extra-wide"
           className="lifecycle-dialog"
           open
           onOpenChange={(v) => !v && setInspectDeal(null)}
-          title={`Property Financial Lifecycle: ${inspectDeal.title}`}
-          description={`Ref ${inspectDeal.reference} — Full audit from seller acquisition to resale profit`}
-          wide
+          title={`Property Deal Summary: ${inspectDeal.title}`}
+          description={`Ref ${inspectDeal.reference} — Purchase, expenses and sale details`}
         >
           <div className="modal-body deal-modal-body">
             {/* Visual Lifecycle Strip */}
             <div className="deal-lifecycle-strip">
               <div className="deal-stage-card">
-                <span className="deal-stage-badge buy">1. Seller Acquisition</span>
+                <span className="deal-stage-badge buy">1. Property Purchase</span>
                 <strong>
                   <Money value={inspectDeal.buyPrice} currency={currency} />
                 </strong>
-                <span>Seller: {inspectDeal.seller?.name || 'Vendor'}</span>
+                <span>Seller: {inspectDeal.seller?.name || '—'}</span>
                 <span>Date: {date(inspectDeal.purchaseDate)}</span>
               </div>
 
@@ -1071,7 +1101,11 @@ export default function PropertyLifecycleHub() {
                   +<Money value={inspectDeal.expenses.total} currency={currency} />
                 </strong>
                 <span>
-                  Total Invested: <Money value={inspectDeal.totalCost} currency={currency} />
+                  Total Invested:{' '}
+                  <Money
+                    value={inspectDeal.propertyCost ?? inspectDeal.totalCost}
+                    currency={currency}
+                  />
                 </span>
                 <span>Taxes, legal, renovation & commission</span>
               </div>
@@ -1086,7 +1120,7 @@ export default function PropertyLifecycleHub() {
                   {inspectDeal.salePrice ? (
                     <Money value={inspectDeal.salePrice} currency={currency} />
                   ) : (
-                    'In Portfolio'
+                    'Unsold'
                   )}
                 </strong>
                 <span>
@@ -1166,7 +1200,7 @@ export default function PropertyLifecycleHub() {
                   <div
                     style={{ fontSize: '10px', color: 'var(--muted)', textTransform: 'uppercase' }}
                   >
-                    Brokerage
+                    Dealer Commission
                   </div>
                   <div style={{ fontWeight: 650 }}>
                     <Money value={inspectDeal.expenses.brokerage} currency={currency} />
@@ -1224,11 +1258,11 @@ export default function PropertyLifecycleHub() {
             />
             <div className="deal-pnl-summary-box">
               <h4 style={{ margin: '0 0 10px', fontSize: '13px', fontWeight: 700 }}>
-                Comprehensive Profit & Loss Waterfall
+                Deal Profit and Loss
               </h4>
 
               <div className="deal-pnl-row">
-                <span>1. Property Acquisition Buy Price</span>
+                <span>1. Purchase Price</span>
                 <strong>
                   <Money value={inspectDeal.buyPrice} currency={currency} />
                 </strong>
@@ -1242,7 +1276,7 @@ export default function PropertyLifecycleHub() {
               </div>
 
               <div className="deal-pnl-row total-invested">
-                <span>Total Invested Capital (Locked Cost Basis)</span>
+                <span>Total Investment Cost</span>
                 <strong>
                   <Money value={inspectDeal.totalCost} currency={currency} />
                 </strong>
@@ -1250,7 +1284,7 @@ export default function PropertyLifecycleHub() {
 
               {Number(inspectDeal.sellingBrokerage ?? 0) > 0 && (
                 <div className="deal-pnl-row">
-                  <span>{t('Sales brokerage fee')}</span>
+                  <span>{t('Sales dealer commission')}</span>
                   <strong>
                     +<Money value={inspectDeal.sellingBrokerage} currency={currency} />
                   </strong>
@@ -1266,6 +1300,18 @@ export default function PropertyLifecycleHub() {
                 </div>
               )}
 
+              {Number(inspectDeal.capitalizedExpenses ?? 0) > 0 && (
+                <div className="lc-calc-line">
+                  <span>Capitalized property expenses</span>
+                  <Money value={inspectDeal.capitalizedExpenses} currency={currency} />
+                </div>
+              )}
+              {Number(inspectDeal.operatingExpenses ?? 0) > 0 && (
+                <div className="lc-calc-line">
+                  <span>Operating property expenses</span>
+                  <Money value={inspectDeal.operatingExpenses} currency={currency} />
+                </div>
+              )}
               {Number(inspectDeal.totalDealCost ?? 0) > Number(inspectDeal.totalCost) && (
                 <div className="deal-pnl-row">
                   <span>{t('Total deal cost')}</span>
@@ -1276,7 +1322,7 @@ export default function PropertyLifecycleHub() {
               )}
 
               <div className="deal-pnl-row">
-                <span>3. Expected Asking Price (Listed)</span>
+                <span>3. Demand Price</span>
                 <strong style={{ color: 'var(--primary)' }}>
                   {inspectDeal.unit?.listedPrice ? (
                     <Money value={inspectDeal.unit.listedPrice} currency={currency} />
@@ -1287,7 +1333,7 @@ export default function PropertyLifecycleHub() {
               </div>
 
               <div className="deal-pnl-row">
-                <span>4. Actual Sold Price (Buyer Contract)</span>
+                <span>4. Sale Price</span>
                 <strong style={{ color: 'var(--primary)' }}>
                   {inspectDeal.salePrice ? (
                     <Money value={inspectDeal.salePrice} currency={currency} />
@@ -1309,7 +1355,7 @@ export default function PropertyLifecycleHub() {
                   {inspectDeal.netProfit
                     ? `${Number(inspectDeal.netProfit) >= 0 ? '+' : ''}${moneyWithWords(inspectDeal.netProfit, currency)}`
                     : inspectDeal.salePrice
-                      ? 'Pending collection'
+                      ? 'Pending recovery'
                       : 'Pending Resale'}
                 </strong>
               </div>
@@ -1320,44 +1366,78 @@ export default function PropertyLifecycleHub() {
                   {inspectDeal.profitMarginPercent
                     ? `${inspectDeal.profitMarginPercent.replace(/%$/, '')}%`
                     : inspectDeal.salePrice
-                      ? 'Pending collection'
+                      ? 'Pending recovery'
                       : 'Pending Resale'}
                 </strong>
               </div>
             </div>
 
             {/* Action Bar */}
-            <div className="dialog-actions">
-              {inspectDeal.dealStatus !== 'SOLD' && can('finance.post') && (
-                <Button
-                  variant="secondary"
-                  size="small"
-                  onClick={() => {
-                    setEditingPurchase(inspectDeal);
-                    setInspectDeal(null);
-                  }}
-                >
-                  <Receipt size={13} />
-                  {t('Edit purchase & costs')}
-                </Button>
-              )}
-              {inspectDeal.buyer?.bookingId && (
-                <Button
-                  variant="secondary"
-                  size="small"
-                  onClick={() => {
-                    navigate(`/bookings?record=${inspectDeal.buyer!.bookingId}`);
-                    setInspectDeal(null);
-                  }}
-                >
-                  <ArrowUpRight size={13} />
-                  <span>View Buyer Booking</span>
-                </Button>
-              )}
-
-            </div>
+            <SheetActions>
+              <div className="dialog-actions">
+                {inspectDeal.status === 'POSTED' &&
+                  inspectDeal.seller?.id &&
+                  can('finance.read') &&
+                  createOperation('supplier-payments') && (
+                    <Button
+                      size="small"
+                      variant="secondary"
+                      onClick={() =>
+                        navigate(
+                          '/supplier-payments' +
+                            queryString({
+                              vendorId: inspectDeal.seller.id,
+                              purchaseId: inspectDeal.id,
+                              create: '1',
+                            }),
+                        )
+                      }
+                    >
+                      {t('Make payment')}
+                    </Button>
+                  )}
+                {inspectDeal.status === 'DRAFT' && can('finance.post') && (
+                  <Button
+                    variant="secondary"
+                    size="small"
+                    onClick={() => {
+                      setEditingPurchase(inspectDeal);
+                      setInspectDeal(null);
+                    }}
+                  >
+                    <Receipt size={13} />
+                    {t('Edit purchase draft')}
+                  </Button>
+                )}
+                {inspectDeal.unit?.id && can('finance.read') && (
+                  <Button
+                    variant="secondary"
+                    size="small"
+                    onClick={() => {
+                      navigate('/expenses' + queryString({ unitId: inspectDeal.unit?.id }));
+                      setInspectDeal(null);
+                    }}
+                  >
+                    View property expenses
+                  </Button>
+                )}
+                {inspectDeal.buyer?.bookingId && (
+                  <Button
+                    variant="secondary"
+                    size="small"
+                    onClick={() => {
+                      navigate(`/bookings?record=${inspectDeal.buyer!.bookingId}`);
+                      setInspectDeal(null);
+                    }}
+                  >
+                    <ArrowUpRight size={13} />
+                    <span>View Buyer Booking</span>
+                  </Button>
+                )}
+              </div>
+            </SheetActions>
           </div>
-        </Modal>
+        </SideSheet>
       )}
 
       {/* Accounting Voucher Preview Modal */}

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useId, useState, useEffect, useRef } from 'react';
 import {
   UploadCloud,
   FileText,
@@ -18,7 +18,7 @@ import { api } from '../lib/api';
 import { t, useLocale } from '../lib/i18n';
 import { errorMessage } from '../lib/error-messages';
 import { usePreferences } from '../stores/preferences';
-import { Button, Modal } from './ui';
+import { Button, ModalClose, SheetActions, SideSheet } from './ui';
 import { useUnsavedChanges, confirmDiscard } from '../hooks/use-unsaved';
 import { RelationSelect } from './RelationSelect';
 import './document-upload-modal.css';
@@ -53,6 +53,7 @@ export function DocumentUploadModal({
   useLocale();
   const currentProjectId = usePreferences((s) => s.projectId);
 
+  const formId = useId();
   const [file, setFile] = useState<File | null>(null);
   const [docName, setDocName] = useState('');
   const [audience, setAudience] = useState<
@@ -64,6 +65,7 @@ export function DocumentUploadModal({
 
   const [isDragOver, setIsDragOver] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const uploading = useRef(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
   // Live preview state
@@ -193,6 +195,7 @@ export function DocumentUploadModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploading.current) return;
     if (!file) {
       setUploadError(t('Please select a file to upload.'));
       return;
@@ -202,6 +205,7 @@ export function DocumentUploadModal({
       return;
     }
 
+    uploading.current = true;
     setIsUploading(true);
     setUploadError(null);
 
@@ -236,6 +240,7 @@ export function DocumentUploadModal({
       setUploadError(errorMessage(err));
       toast.error(errorMessage(err));
     } finally {
+      uploading.current = false;
       setIsUploading(false);
     }
   };
@@ -249,9 +254,10 @@ export function DocumentUploadModal({
         : t('Upload Document'));
 
   return (
-    <Modal
-      wide
+    <SideSheet
+      size="extra-wide"
       open={open}
+      busy={isUploading}
       onOpenChange={onOpenChange}
       beforeClose={async () => !isUploading && (!dirty || (await confirmDiscard()))}
       title={modalTitle}
@@ -259,7 +265,7 @@ export function DocumentUploadModal({
         'Securely upload files with real-time preview (PDF, DOCX, images up to 10 MiB)',
       )}
     >
-      <form onSubmit={handleSubmit}>
+      <form id={formId} onSubmit={handleSubmit}>
         <div className="modal-body doc-upload-grid">
           {/* Left Column: Form Controls */}
           <div className="doc-upload-controls">
@@ -477,19 +483,17 @@ export function DocumentUploadModal({
             </div>
 
             {/* Bottom Actions */}
-            <div className="doc-upload-footer">
-              <Button
-                variant="secondary"
-                type="button"
-                onClick={async () => {
-                  if (!isUploading && (!dirty || (await confirmDiscard()))) onOpenChange(false);
-                }}
-              >
-                {t('Cancel')}
-              </Button>
+            <SheetActions>
+            <div className="dialog-actions">
+              <ModalClose asChild>
+                <Button variant="secondary" type="button" disabled={isUploading}>
+                  {t('Cancel')}
+                </Button>
+              </ModalClose>
               <Button
                 variant="primary"
                 type="submit"
+                form={formId}
                 busy={isUploading}
                 disabled={!file || !docName.trim()}
               >
@@ -497,6 +501,7 @@ export function DocumentUploadModal({
                 {t('Upload document')}
               </Button>
             </div>
+            </SheetActions>
           </div>
 
           {/* Right Column: Live Interactive Preview */}
@@ -604,6 +609,6 @@ export function DocumentUploadModal({
           </div>
         </div>
       </form>
-    </Modal>
+    </SideSheet>
   );
 }

@@ -1,68 +1,80 @@
-.property-expense-identity {
+﻿.expense-totals {
   display: grid;
-  gap: 3px;
-}
-
-.property-expense-identity small {
-  color: var(--muted);
-}
-
-.property-expense-dialog {
-  display: grid;
-  gap: 18px;
-}
-.property-expense-dialog-heading {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
   gap: 12px;
+  margin-block: 0 16px;
 }
-.property-expense-dialog-heading > div {
+.expense-total {
   display: grid;
-  gap: 4px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  gap: 6px;
+  padding: 14px 16px;
 }
-.property-expense-dialog-heading span {
+.expense-total span,
+.expense-detail dt {
   color: var(--muted);
-  font-size: 12px;
 }
-.property-expense-lines {
-  display: grid;
-  gap: 10px;
+.expense-total strong {
+  font-size: 1.25rem;
 }
-.property-expense-line {
+.expense-toolbar {
   display: grid;
-  grid-template-columns: 28px minmax(180px, 2fr) minmax(150px, 1fr) minmax(130px, 0.8fr) auto;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   align-items: end;
-  gap: 10px;
   padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  gap: 10px;
+  border-bottom: 1px solid var(--border);
 }
-.property-expense-line label {
+.expense-export {
+  display: flex;
+  align-items: end;
+  gap: 6px;
+}
+.expense-export > :first-child {
+  min-width: 78px;
+}
+.expense-fields {
   display: grid;
-  gap: 5px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
 }
-.property-expense-line label > span {
-  color: var(--muted);
-  font-size: 12px;
+.expense-full {
+  grid-column: 1 / -1;
 }
-.property-expense-line-number {
-  align-self: center;
-  color: var(--muted);
-  font-weight: 700;
+.expense-sheet,
+.expense-category-list,
+.expense-category {
+  display: grid;
+  gap: 12px;
+  align-content: start;
 }
-
-@media (max-width: 760px) {
-  .property-expense-line {
-    grid-template-columns: 28px 1fr auto;
-  }
-  .property-expense-line label {
-    grid-column: 2;
-  }
-  .property-expense-line > button {
-    grid-column: 3;
-    grid-row: 1;
-  }
+.expense-category {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+.expense-category > button {
+  justify-content: flex-start;
+}
+.expense-detail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.expense-detail dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.expense-history-note {
+  padding-inline: 12px;
+}
+.expense-history-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
 }

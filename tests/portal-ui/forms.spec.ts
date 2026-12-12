@@ -79,7 +79,9 @@ async function setup(
   };
   let currentUnit = {
     ...unit,
-    ...(options.gallery ? { photoId: id(65), photoIds: Array.from({ length: 20 }, (_, index) => id(65 + index)) } : {}),
+    ...(options.gallery
+      ? { photoId: id(65), photoIds: Array.from({ length: 20 }, (_, index) => id(65 + index)) }
+      : {}),
   };
   await page.route('**/api/v1/**', async (route) => {
     const req = route.request(),
@@ -341,7 +343,18 @@ async function setup(
     else if (path.endsWith('/transfers') || path.endsWith('/possessions'))
       data = isWrite ? { id: id(36), ...writes.at(-1)?.body, status: 'PENDING' } : list([]);
     else if (!isWrite && /\/(transfers|possessions)\/[^/]+$/.test(path))
-      data = { id: id(36), status: 'PENDING', charges: '0', buyer: customer, booking: { reference: 'BK-001', customer, owners: [{ share: '100', validTo: null, customer }], unit: { ...unit, project: { ...currentProject, logoId: null } } } };
+      data = {
+        id: id(36),
+        status: 'PENDING',
+        charges: '0',
+        buyer: customer,
+        booking: {
+          reference: 'BK-001',
+          customer,
+          owners: [{ share: '100', validTo: null, customer }],
+          unit: { ...unit, project: { ...currentProject, logoId: null } },
+        },
+      };
     else data = list([]);
     await route.fulfill({
       status: 200,
@@ -425,11 +438,11 @@ for (const width of [1280, 390])
     await form.getByText('Custom / Unlisted Land Parcel', { exact: true }).click();
     await form.getByLabel('Property Title / Description').fill('Land for Garden Homes');
     await form.getByLabel('Location / Site Details').fill('Lahore');
-    await form.getByLabel('Acquisition Date').fill('2026-10-24');
+    await form.getByLabel('Purchase Date').fill('2026-10-24');
     await form.getByLabel('Agreement / File Reference').fill('DEED-100');
     await form.getByRole('button', { name: 'Continue to Next Step' }).click();
     await form.getByLabel('Seller / Landowner').selectOption(seller.id);
-    await form.getByLabel('Agreed Purchase Price').fill('1000000');
+    await form.getByLabel('Purchase price').fill('1000000');
     await form.getByLabel(/Non-recoverable Taxes/).fill('50000');
     await form.getByRole('button', { name: 'Continue to Next Step' }).click();
     expect(await form.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -437,7 +450,7 @@ for (const width of [1280, 390])
       path: `test-results/portal/purchase-draft-${width}.png`,
       fullPage: true,
     });
-    await form.getByRole('button', { name: 'Save Draft Acquisition' }).click();
+    await form.getByRole('button', { name: 'Save Purchase Draft' }).click();
     await expect.poll(() => purchase?.status).toBe('DRAFT');
     await page.goto('/property-purchases?record=' + id(81));
     await page.getByRole('button', { name: 'Post purchase', exact: true }).click();
@@ -456,7 +469,9 @@ for (const width of [1280, 390])
     await expect(page.getByRole('button', { name: 'Print voucher', exact: true })).toBeVisible();
   });
 
-test('projects own their branding and create without an organizational parent', async ({ page }) => {
+test('projects own their branding and create without an organizational parent', async ({
+  page,
+}) => {
   const { writes } = await setup(page);
   await page.goto('/projects');
   await page.getByRole('button', { name: 'Add project', exact: true }).click();
@@ -464,13 +479,15 @@ test('projects own their branding and create without an organizational parent', 
   await d.getByRole('textbox', { name: /^Name/ }).fill('Garden Project');
   await d.getByRole('textbox', { name: /^Location/ }).fill('Lahore');
   await d.getByRole('spinbutton', { name: /^Planned plots/ }).fill('100');
-  await d.getByRole('textbox', { name: /^Total plot area/ }).fill('500');
+  await d.getByRole('textbox', { name: /^Planned plot area/ }).fill('500');
   await d.getByLabel('Project logo', { exact: true }).setInputFiles(photo);
   await expect(d.getByRole('img', { name: 'Project logo', exact: true })).toBeVisible();
   expect(writes.find((write) => write.path === '/images')?.raw).toContain('PROJECT_LOGO');
   await d.getByRole('button', { name: /Review changes|Continue/ }).click();
   await d.getByRole('button', { name: 'Confirm & submit', exact: true }).click();
-  await expect.poll(() => writes.find((write) => write.path === '/projects')?.body.logoId).toBe(id(20));
+  await expect
+    .poll(() => writes.find((write) => write.path === '/projects')?.body.logoId)
+    .toBe(id(20));
   expect(writes.find((write) => write.path === '/projects')?.body).not.toHaveProperty('companyId');
 });
 for (const width of [1280, 390])
@@ -753,9 +770,7 @@ for (const width of [1280, 390]) {
   });
 }
 
-test('a full-width edit dialog is capped by its parent and respects reduced motion', async ({
-  page,
-}) => {
+test('the property edit sheet restores focus and respects reduced motion', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 850 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await setup(page);
@@ -765,8 +780,10 @@ test('a full-width edit dialog is capped by its parent and respects reduced moti
   await editButton.click();
   const edit = page.getByRole('dialog', { name: 'Edit property', exact: true });
   await expect(edit).toHaveAttribute('data-modal-depth', '1');
-  expect(await parent.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(850);
-  expect(await edit.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(786);
+  await expect(parent).toHaveAttribute('data-sheet-size', 'extra-wide');
+  await expect(edit).toHaveAttribute('data-sheet-size', 'wide');
+  expect(await edit.evaluate((el) => el.getBoundingClientRect().right)).toBe(1280);
+  expect(await edit.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(720);
   expect(
     await edit.evaluate((el) => parseFloat(getComputedStyle(el).animationDuration)),
   ).toBeLessThan(0.001);
@@ -778,9 +795,7 @@ test('a full-width edit dialog is capped by its parent and respects reduced moti
   await expect(parent).toHaveCount(0);
 });
 
-test('replacing the Create menu opens a normal sized dialog with focus inside it', async ({
-  page,
-}) => {
+test('replacing the Create menu opens a sheet with focus inside it', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 850 });
   await setup(page);
   await page.goto('/projects');
@@ -790,7 +805,7 @@ test('replacing the Create menu opens a normal sized dialog with focus inside it
   const form = page.getByRole('dialog', { name: 'Add project', exact: true });
   await expect(form).toHaveAttribute('data-modal-depth', '0');
   await expect(quick).toHaveCount(0);
-  expect(await form.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(850);
+  expect(await form.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(720);
   await expect(form.getByRole('button', { name: 'Close dialog' })).toBeFocused();
 });
 
@@ -1059,12 +1074,16 @@ test('property form supports custom types, area choices, feature pictures and a 
   await page.goto('/inventory');
   await page.getByRole('button', { name: 'Add property', exact: true }).click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog).toHaveAttribute('data-sheet-size', 'wide');
+  await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(dialog.getByLabel('Property number')).toHaveAttribute('aria-invalid', 'true');
   await dialog.getByLabel('Property number').fill('W-105');
   await chooseOption(dialog.getByLabel('Property type', { exact: false }).first(), 'OTHER');
   await dialog.getByLabel('Other property type').fill('Warehouse');
   await dialog.getByLabel('Property area').fill('1200');
   await chooseOption(dialog.getByLabel('Area unit'), 'sq ft');
   await dialog.getByLabel('Property price').fill('5000000');
+  await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(dialog.getByText(/Extra property fees, such as development/)).toHaveCount(0);
   await expect(dialog.getByText('0 / 20', { exact: true })).toBeVisible();
   await dialog.getByLabel('Property photos', { exact: true }).setInputFiles(photo);
@@ -1079,7 +1098,10 @@ test('property form supports custom types, area choices, feature pictures and a 
   const confirmation = page.getByRole('dialog', { name: 'Discard unsaved changes?' });
   await expect(confirmation).toBeVisible();
   await confirmation.getByRole('button', { name: 'Keep editing' }).click();
+  await dialog.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(dialog.getByLabel('Property number')).toHaveValue('W-105');
+  await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(dialog.getByRole('img')).toHaveCount(2);
   await dialog.getByRole('button', { name: 'Review changes' }).click();
   await dialog.getByRole('button', { name: 'Confirm & submit' }).click();
   await expect(dialog.getByText('Saved to your project')).toBeVisible();
@@ -1095,6 +1117,75 @@ test('property form supports custom types, area choices, feature pictures and a 
   expect(body).not.toHaveProperty('charges');
   expect(nativeDialogs).toBe(0);
 });
+
+test('the mobile property sheet keeps its title and actions visible while the form scrolls', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 660 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const { writes } = await setup(page);
+  await page.goto('/inventory');
+  await page.getByRole('button', { name: 'Add property', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add property', exact: true });
+  const body = sheet.locator('.side-sheet-body');
+  const footer = sheet.locator('.side-sheet-footer');
+  const header = sheet.locator('.modal-header');
+  expect((await sheet.boundingBox())?.width).toBe(390);
+  const headerTop = (await header.boundingBox())?.y;
+  const footerTop = (await footer.boundingBox())?.y;
+  await body.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  expect(await body.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  expect((await header.boundingBox())?.y).toBe(headerTop);
+  expect((await footer.boundingBox())?.y).toBe(footerTop);
+  await expect(footer.getByRole('button', { name: 'Continue' })).toBeInViewport();
+  expect(await sheet.evaluate((element) => element.scrollWidth)).toBe(390);
+  await page.screenshot({
+    path: 'test-results/portal/property-sheet-mobile.png',
+    animations: 'disabled',
+  });
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  expect(writes).toHaveLength(0);
+});
+
+test('a clean purchase sheet slides in and out once on each open and close', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const { writes } = await setup(page);
+  await page.goto('/property-lifecycle');
+  await page.evaluate(() => {
+    const root = document.documentElement;
+    root.dataset.purchaseAnimations = '';
+    document.addEventListener('animationstart', (event) => {
+      if (
+        event.target instanceof HTMLElement &&
+        event.target.matches('.side-sheet') &&
+        event.target.querySelector('h2')?.textContent === 'New Property Purchase'
+      )
+        root.dataset.purchaseAnimations += event.animationName + ' ';
+    });
+  });
+  const sheet = page.getByRole('dialog', { name: 'New Property Purchase', exact: true });
+  for (const close of ['Close dialog', 'Cancel']) {
+    await page
+      .getByRole('button', { name: 'Add property & purchase', exact: true })
+      .first()
+      .click();
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toHaveCSS('animation-name', 'sheet-in');
+    await sheet.getByRole('button', { name: close, exact: true }).click();
+    await expect(page).toHaveURL(/\/property-lifecycle$/);
+    await expect(sheet).toHaveCount(0);
+  }
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-purchase-animations',
+    'sheet-in sheet-out sheet-in sheet-out ',
+  );
+  await expect(page.getByRole('dialog', { name: 'Discard unsaved changes?' })).toHaveCount(0);
+  expect(writes).toHaveLength(0);
+});
+
 for (const propertyError of ['unsupported', 'field'] as const) {
   test(`property ${propertyError} validation explains the problem and keeps the draft photos when returning to details`, async ({
     page,
@@ -1111,6 +1202,7 @@ for (const propertyError of ['unsupported', 'field'] as const) {
     await dialog.getByLabel('Property area').fill('5');
     await chooseOption(dialog.getByLabel('Area unit'), 'marla');
     await dialog.getByLabel('Property price').fill('3500000');
+    await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
     await dialog.getByLabel('Property photos', { exact: true }).setInputFiles(photo);
     await expect(dialog.getByRole('img')).toHaveCount(1);
     await dialog.getByRole('button', { name: 'Review changes' }).click();
@@ -1126,8 +1218,13 @@ for (const propertyError of ['unsupported', 'field'] as const) {
     await expect(alert).not.toContainText('Request validation failed.');
     await page.screenshot({ path: `test-results/portal/property-${propertyError}-error.png` });
     await dialog.getByRole('button', { name: 'Back to details' }).click();
+    if (propertyError === 'unsupported')
+      await dialog.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(dialog.getByLabel('Property number')).toHaveValue('S104');
-    await expect(dialog.getByRole('img')).toHaveCount(1);
+    if (propertyError === 'unsupported') {
+      await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
+      await expect(dialog.getByRole('img')).toHaveCount(1);
+    }
     if (propertyError === 'field') {
       await expect(dialog.getByLabel('Property number')).toHaveAttribute('aria-invalid', 'true');
       await expect(
@@ -1136,6 +1233,8 @@ for (const propertyError of ['unsupported', 'field'] as const) {
         }),
       ).toBeVisible();
       await dialog.getByLabel('Property number').fill('S105');
+      await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
+      await expect(dialog.getByRole('img')).toHaveCount(1);
       await dialog.getByRole('button', { name: 'Review changes' }).click();
       await expect(dialog.getByRole('alert')).toHaveCount(0);
       await dialog.getByRole('button', { name: 'Confirm & submit' }).click();
@@ -1148,94 +1247,86 @@ for (const propertyError of ['unsupported', 'field'] as const) {
   });
 }
 
-test('property expenses are drafted against sale properties and finalized properties stay locked', async ({
-  page,
-}) => {
+test('centralized expenses post cash and preserve read-only purchase history', async ({ page }) => {
   await setup(page);
-  const seller = { id: id(90), name: 'Sale Property Seller' };
-  const draft = {
-    id: id(91),
-    reference: 'PUR-00000091',
-    title: 'Draft Sale Plot',
-    status: 'DRAFT',
-    vendorId: seller.id,
-    vendor: seller,
-    unitId: id(92),
-    unit: { id: id(92), number: 'SALE-91', status: 'BLOCKED', price: '1500000' },
-    purchaseDate: '2026-11-01',
-    price: '1000000',
-    taxes: '0',
-    legalFees: '0',
-    brokerage: '0',
-    otherCosts: '0',
-    total: '1000000',
-    expenseItems: [],
-    notes: '',
-    fileReference: 'FILE-91',
-  };
-  const finalized = {
-    ...draft,
-    id: id(93),
-    reference: 'PUR-00000093',
-    title: 'Final Sale Plot',
-    status: 'POSTED',
-    unitId: id(94),
-    unit: { id: id(94), number: 'SALE-93', status: 'AVAILABLE', price: '1800000' },
-    expenseItems: [
-      {
-        id: 'final-expense',
-        name: 'Completed renovation',
-        category: 'Renovation & Building',
-        amount: '25000',
+  await page.route('**/api/v1/projects/*/expense-settings', (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          categories: [{ name: 'Food & Refreshments', appliesTo: 'BOTH', accountId: null }],
+          cash: { id: id(96), name: 'Cash' },
+          recordedCategories: [],
+          banks: [],
+        },
       },
-    ],
-    otherCosts: '25000',
-    total: '1025000',
-  };
+    }),
+  );
+  await page.route('**/api/v1/projects/*/accounts', (route) =>
+    route.fulfill({ json: { success: true, data: [] } }),
+  );
+  await page.route('**/api/v1/projects/*/expense-history?**', (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: list([
+          {
+            id: id(93),
+            reference: 'PUR-91',
+            date: '2026-11-01',
+            status: 'POSTED',
+            amount: '25000',
+            unit: { number: 'SALE-91' },
+            items: [
+              { name: 'Completed renovation', category: 'Renovation & Building', amount: '25000' },
+            ],
+          },
+        ]),
+      },
+    }),
+  );
   let saved: Record<string, unknown> | undefined;
-  await page.route('**/api/v1/projects/*/property-purchases**', async (route) => {
+  let key: string | undefined;
+  await page.route('**/api/v1/projects/*/expenses**', async (route) => {
     const request = route.request();
-    if (request.method() === 'PATCH' && new URL(request.url()).pathname.endsWith('/expenses')) {
+    if (request.method() === 'POST') {
       saved = request.postDataJSON();
-      await route.fulfill({ json: { success: true, data: { ...draft, ...saved } } });
-      return;
+      key = request.headers()['idempotency-key'];
     }
-    await route.fulfill({ json: { success: true, data: list([draft, finalized]) } });
+    await route.fulfill({
+      json: {
+        success: true,
+        data: {
+          ...list([]),
+          summary: { total: '0', property: '0', general: '0', today: '0' },
+        },
+      },
+    });
   });
-
-  await page.goto('/expenses');
-  await expect(page.getByRole('heading', { name: 'Property expenses', exact: true })).toBeVisible();
-  await expect(page.getByText('Draft Sale Plot', { exact: true })).toBeVisible();
-  await expect(page.getByText('Final Sale Plot', { exact: true })).toBeVisible();
-
-  await page.getByRole('button', { name: 'Add expenses', exact: true }).click();
-  const draftDialog = page.getByRole('dialog', { name: 'Property expense draft', exact: true });
-  await draftDialog.getByRole('button', { name: 'Add expense line', exact: true }).click();
-  await draftDialog.getByLabel('Expense description').fill('Boundary wall work');
-  await draftDialog.getByLabel('Category').fill('Construction');
-  await draftDialog.getByLabel('Amount').fill('45000');
-  await draftDialog.getByRole('button', { name: 'Save expense draft', exact: true }).click();
+  await page.goto('/expenses?create=1');
+  const dialog = page.getByRole('dialog', { name: 'Add expense', exact: true });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('combobox', { name: 'Property', exact: true })).toHaveCount(0);
+  await chooseOption(dialog.getByRole('combobox', { name: 'Category' }), 'Food & Refreshments');
+  await dialog.getByLabel('Amount', { exact: true }).fill('200');
+  await dialog.getByLabel('Description', { exact: true }).fill('Staff tea');
+  await dialog.getByRole('button', { name: 'Post expense' }).click();
   await expect
     .poll(() => saved)
-    .toEqual({
-      expenseItems: [
-        expect.objectContaining({
-          name: 'Boundary wall work',
-          category: 'Construction',
-          amount: '45000.00',
-        }),
-      ],
-      notes: '',
+    .toMatchObject({
+      expenseType: 'GENERAL',
+      category: 'Food & Refreshments',
+      amount: '200.00',
+      unitId: null,
+      description: 'Staff tea',
     });
-
-  await page.getByRole('button', { name: 'View finalized expenses', exact: true }).click();
-  const finalDialog = page.getByRole('dialog', {
-    name: 'Finalized property expenses',
-    exact: true,
-  });
-  await expect(finalDialog.getByText(/expense cost basis is locked/)).toBeVisible();
-  await expect(finalDialog.getByRole('button', { name: 'Add expense line' })).toHaveCount(0);
-  await expect(finalDialog.getByRole('button', { name: 'Save expense draft' })).toHaveCount(0);
+  expect(key).toBeTruthy();
+  await expect(dialog).toHaveCount(0);
+  await chooseOption(page.getByRole('combobox', { name: 'Expense view' }), 'PURCHASE');
+  await page.getByRole('button', { name: 'View', exact: true }).click();
+  const history = page.getByRole('dialog', { name: 'PUR-91' });
+  await expect(history.getByText('Completed renovation')).toBeVisible();
+  await expect(history.getByRole('button', { name: /Save|Reverse|Post/ })).toHaveCount(0);
 });
 
 test('non-cash payment requires proof and Other requires a description; cash does not require proof', async ({
@@ -1243,7 +1334,7 @@ test('non-cash payment requires proof and Other requires a description; cash doe
 }) => {
   const { writes } = await setup(page);
   await page.goto('/collections');
-  await page.getByRole('button', { name: 'Add payment', exact: true }).click();
+  await page.getByRole('button', { name: 'Receive payment', exact: true }).click();
   const d = page.getByRole('dialog');
   await selectRecord(d, 'Booking *', id(7));
   await d.getByLabel('Payment amount').fill('50000');
@@ -1265,7 +1356,7 @@ test('non-cash payment requires proof and Other requires a description; cash doe
     proofImageId: id(20),
   });
   await d.getByRole('button', { name: 'Done', exact: true }).click();
-  await page.getByRole('button', { name: 'Add payment', exact: true }).click();
+  await page.getByRole('button', { name: 'Receive payment', exact: true }).click();
   await selectRecord(d, 'Booking *', id(7));
   await d.getByLabel('Payment amount').fill('500');
   await chooseOption(d.getByLabel('Payment method *', { exact: true }), 'CASH');
@@ -1347,10 +1438,10 @@ test('installment preview reconciles totals and minimum payment is validated', a
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await chooseOption(page.getByLabel('How will the customer pay?'), 'INSTALLMENTS');
-  await page.getByLabel('Down payment', { exact: true }).fill('1');
+  await page.getByLabel('Advance payment', { exact: true }).fill('1');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Down payment must');
-  await page.getByLabel('Down payment', { exact: true }).fill('202000');
+  await expect(page.getByRole('alert')).toContainText('Advance payment must');
+  await page.getByLabel('Advance payment', { exact: true }).fill('202000');
   await expect(page.getByRole('alert')).toHaveCount(0);
   await page.getByLabel('Number of installments').fill('3');
   await page.getByLabel('First installment date').fill('2090-01-31');
@@ -1380,6 +1471,54 @@ test('document uploads send a chosen display and download name', async ({ page }
   expect(doc.raw).toContain('name="name"');
   expect(doc.raw).toContain('Agreement A-104');
 });
+test('project wastage previews mixed units and reopens with the saved total on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await setup(page);
+  let saved: Record<string, unknown> = {
+    ...project,
+    purchasedArea: '100',
+    plotAreaUnit: 'marla',
+    marlaSquareFeet: '225',
+    nonPlotAreas: [],
+    landUse: {
+      configured: true, purchasedArea: '100.00', nonPlotArea: '0.00', wastagePercentage: '0.00',
+      netPlotArea: '100.00', areaUnit: 'marla', allocations: [],
+    },
+  };
+  await page.route('**/api/v1/projects/' + project.id, async (route) => {
+    if (route.request().method() === 'PATCH') {
+      const body = route.request().postDataJSON();
+      expect(body).toMatchObject({
+        purchasedArea: '100', nonPlotAreas: [{ name: 'Roads', area: '6750', unit: 'sq ft' }],
+      });
+      saved = { ...saved, ...body, landUse: {
+        configured: true, purchasedArea: '100.00', nonPlotArea: '30.00', wastagePercentage: '30.00',
+        netPlotArea: '70.00', areaUnit: 'marla', allocations: body.nonPlotAreas,
+      } };
+    }
+    await route.fulfill({ json: { success: true, data: saved } });
+  });
+  await page.goto('/dashboard');
+  const land = page.getByRole('region', { name: 'Project land use' });
+  await land.getByRole('button', { name: 'Configure land & wastage' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Configure land & wastage' });
+  await sheet.getByRole('button', { name: 'Add wastage', exact: true }).click();
+  await expect(sheet.getByRole('combobox', { name: 'Wastage unit' })).toHaveText('Marla');
+  await chooseOption(sheet.getByRole('combobox', { name: 'Wastage unit' }), 'sq ft');
+  await sheet.getByLabel(/Wastage reason/).fill('Roads');
+  await sheet.getByLabel(/Wastage area/).fill('6750');
+  const preview = sheet.getByRole('region', { name: 'Land area preview' });
+  await expect(preview.getByText('70.00 marla', { exact: true })).toBeVisible();
+  await expect(preview.getByText('30.00%', { exact: true })).toBeVisible();
+  expect(await sheet.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await sheet.getByRole('button', { name: 'Review changes' }).click();
+  await sheet.getByRole('button', { name: 'Confirm & submit' }).click();
+  await expect(sheet.getByText('Saved to your project')).toBeVisible();
+  await page.reload();
+  await expect(land.getByText('70.00 marla', { exact: true })).toBeVisible();
+  await expect(land.getByText('100.00 marla', { exact: true })).toBeVisible();
+});
+
 test('project creation uses a backend code, location and currency dropdowns', async ({ page }) => {
   const { writes } = await setup(page);
   await page.goto('/projects');
@@ -1389,7 +1528,7 @@ test('project creation uses a backend code, location and currency dropdowns', as
   await dialog.getByLabel('Name', { exact: false }).first().fill('Garden Homes');
   await dialog.getByLabel('Location').fill('Lahore');
   await dialog.getByRole('spinbutton', { name: /^Planned plots/ }).fill('100');
-  await dialog.getByRole('textbox', { name: /^Total plot area/ }).fill('500');
+  await dialog.getByRole('textbox', { name: /^Planned plot area/ }).fill('500');
   await chooseOption(dialog.getByLabel('Currency'), 'AED');
   await chooseOption(dialog.getByLabel('Timezone'), 'Asia/Dubai');
   await dialog.getByRole('button', { name: 'Review changes' }).click();
@@ -1596,14 +1735,12 @@ test('filters, the project switcher, report types and chart periods use searchab
   );
   await page.goto('/reports');
   await page.getByLabel('Report', { exact: true }).click();
-  await page.locator('.select-popover input').fill('ledger');
-  await expect(page.getByText('Ledgers & books', { exact: true })).toBeVisible();
-  await page.locator('[role=option][data-value=ledger]').click();
-  await page.getByRole('button', { name: 'Apply filters' }).click();
+  await page.getByRole('searchbox', { name: 'Search reports' }).fill('ledger');
+  await page.getByRole('menuitem', { name: 'Ledger Ledgers & books', exact: true }).click();
   await expect(page).toHaveURL(/kind=ledger/);
   await page.goto('/dashboard');
-  await chooseOption(page.getByLabel('Collection chart period'), '90');
-  await expect(page.getByLabel('Collection chart period')).toContainText('Last 90 days');
+  await chooseOption(page.getByLabel('Payment chart period'), '90');
+  await expect(page.getByLabel('Payment chart period')).toContainText('Last 90 days');
   await expect(page.locator('select')).toHaveCount(0);
 });
 
@@ -1714,7 +1851,7 @@ test('project gallery accepts five photos, rejects excessive and duplicate batch
   await d.getByLabel('Name', { exact: false }).first().fill('Five-photo project');
   await d.getByLabel('Location').fill('Lahore');
   await d.getByRole('spinbutton', { name: /^Planned plots/ }).fill('100');
-  await d.getByRole('textbox', { name: /^Total plot area/ }).fill('500');
+  await d.getByRole('textbox', { name: /^Planned plot area/ }).fill('500');
   await page.screenshot({ path: 'test-results/portal/five-photo-project.png', fullPage: true });
   await d.getByRole('button', { name: 'Review changes' }).click();
   await d.getByRole('button', { name: 'Confirm & submit' }).click();
@@ -1746,7 +1883,7 @@ test('gallery keeps successful uploads after a partial failure and allows retryi
   await d.getByLabel('Name', { exact: false }).first().fill('Retry project');
   await d.getByLabel('Location').fill('Lahore');
   await d.getByRole('spinbutton', { name: /^Planned plots/ }).fill('100');
-  await d.getByRole('textbox', { name: /^Total plot area/ }).fill('500');
+  await d.getByRole('textbox', { name: /^Planned plot area/ }).fill('500');
   await d.getByRole('button', { name: 'Review changes' }).click();
   await d.getByRole('button', { name: 'Confirm & submit' }).click();
   await expect(d.getByText('Saved to your project')).toBeVisible();
@@ -1778,6 +1915,8 @@ for (const resource of ['project', 'property'] as const)
       })
       .click();
     let edit = page.getByRole('dialog', { name: `Edit ${resource}`, exact: true });
+    if (resource === 'property')
+      await edit.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(edit.locator('.gallery-photo')).toHaveCount(maximum);
     const picker = edit.getByLabel(resource === 'project' ? 'Project photos' : 'Property photos', {
       exact: true,
@@ -1819,6 +1958,8 @@ for (const resource of ['project', 'property'] as const)
       })
       .click();
     edit = page.getByRole('dialog', { name: `Edit ${resource}`, exact: true });
+    if (resource === 'property')
+      await edit.getByRole('button', { name: 'Continue', exact: true }).click();
     for (let i = 0; i < maximum; i++)
       await edit.getByRole('button', { name: 'Remove photo 1', exact: true }).click();
     await edit.getByRole('button', { name: 'Review changes' }).click();
@@ -2308,7 +2449,7 @@ test('payment plan changes preview exact totals and save in one action', async (
   await page.getByLabel('First installment date').fill('2091-01-31');
   await page.getByLabel('Reason for change').fill('Agreed revised dates');
   await expect(page.getByText('PKR 266.68', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Save Payment Plan', exact: true }).click();
+  await page.getByRole('button', { name: 'Save Installment Plan', exact: true }).click();
   await expect(page.getByLabel('Reason for change')).toHaveCount(0);
   expect(writes.find((w) => w.path.endsWith('/reschedule'))?.body).toMatchObject({
     installmentCount: 3,
@@ -2449,7 +2590,7 @@ for (const [width, theme] of [
     );
     await page.goto('/property-lifecycle');
     await expect(
-      page.getByRole('heading', { name: 'Property lifecycle', exact: true }),
+      page.getByRole('heading', { name: 'Property management', exact: true }),
     ).toBeVisible();
     const table = page.locator('.lifecycle-table');
     await expect(table.locator('tbody tr')).toHaveCount(4);
@@ -2493,7 +2634,7 @@ for (const [width, theme] of [
     await expect(table.getByRole('button', { name: 'Book property', exact: true })).toBeVisible();
     await table.getByRole('button', { name: 'View breakdown' }).click();
     const detail = page.getByRole('dialog');
-    await expect(detail.getByText('Comprehensive Profit & Loss Waterfall')).toBeVisible();
+    await expect(detail.getByText('Deal Profit and Loss')).toBeVisible();
     await expect(detail.locator('.deal-lifecycle-strip')).toHaveCSS('display', 'grid');
     expect(await detail.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     await page.screenshot({
@@ -2501,13 +2642,17 @@ for (const [width, theme] of [
       fullPage: true,
     });
     await detail.getByRole('button', { name: 'Close dialog' }).click();
-    await table.getByRole('button', { name: 'Set asking price', exact: true }).click();
+    await table.getByRole('button', { name: 'Set demand price', exact: true }).click();
     const askingDialog = page.getByRole('dialog');
-    await askingDialog.getByRole('textbox', { name: /Expected Selling Price/ }).fill('2500000.50');
+    await askingDialog.getByRole('textbox', { name: /Demand Price/i }).fill('2500000.50');
     await expect(askingDialog.locator('.money-input .amount-words')).toHaveText(
       '25 lac 50/100 PKR',
     );
     await askingDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page
+      .getByRole('dialog', { name: 'Discard unsaved changes?' })
+      .getByRole('button', { name: 'Discard changes' })
+      .click();
     await page.getByRole('searchbox', { name: 'Search properties' }).fill('not-a-real-property');
     await expect(page.getByText('Try another search or choose All properties.')).toBeVisible();
     await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
@@ -2517,61 +2662,101 @@ for (const [width, theme] of [
 }
 
 for (const width of [1280, 390]) {
-  test(`Properties navigation hides the standalone purchase page at ${width}px`, async ({
-    page,
-  }) => {
+  test(`workflow navigation follows nested routes at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await setup(page);
-    await page.goto('/inventory');
-    if (width === 390)
-      await page.getByRole('button', { name: 'Open navigation', exact: true }).click();
+    const openMobile = async () => {
+      if (width === 390)
+        await page.getByRole('button', { name: 'Open navigation', exact: true }).click();
+    };
+    await page.goto('/dashboard');
+    await openMobile();
     const nav = page.getByRole('navigation', { name: 'Main navigation', exact: true });
-    const trigger = nav.getByRole('button', { name: 'Properties', exact: true });
-    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    const submenu = nav.locator('#properties-submenu');
-    await expect(submenu.getByRole('link')).toHaveText([
-      'Property Lifecycle',
-      'All properties',
-      'Expenses',
-      'Sellers & suppliers',
+    const property = nav.getByRole('button', { name: 'Property & deals', exact: true });
+    await expect(property).toHaveAttribute('aria-expanded', 'true');
+    await property.click();
+    await expect(property).toHaveAttribute('aria-expanded', 'false');
+    const rows = nav.locator('.nav-item');
+    await expect(rows).toHaveCount(8);
+    const gaps = await rows.evaluateAll((items) =>
+      items
+        .slice(1)
+        .map((item, index) =>
+          Math.round(
+            item.getBoundingClientRect().top - items[index]!.getBoundingClientRect().bottom,
+          ),
+        ),
+    );
+    expect(gaps).toEqual(Array(7).fill(6));
+    await page.goto('/inventory?status=AVAILABLE');
+    await openMobile();
+    await expect(property).toHaveAttribute('aria-expanded', 'true');
+    const propertyLinks = nav.locator('#navigation-property');
+    await expect(propertyLinks.getByRole('link')).toHaveText([
+      'Properties',
+      'Purchases',
+      'Sales',
+      'Installment plans',
+      'Projects',
     ]);
     await expect(
-      submenu.getByRole('link', { name: 'All properties', exact: true }),
+      propertyLinks.getByRole('link', { name: 'Properties', exact: true }),
     ).toHaveAttribute('aria-current', 'page');
-    await expect(
-      nav.locator(
-        '.nav-item[href="/property-lifecycle"], .nav-item[href="/vendors"], .nav-item[href="/property-purchases"]',
-      ),
-    ).toHaveCount(0);
-    await trigger.click();
-    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    await trigger.click();
-    await submenu.getByRole('link', { name: 'Sellers & suppliers', exact: true }).click();
+    await property.click();
+    await expect(property).toHaveAttribute('aria-expanded', 'false');
+    await property.click();
+    await nav.getByRole('button', { name: 'People', exact: true }).click();
+    await nav.getByRole('link', { name: 'Sellers & suppliers', exact: true }).click();
     await expect(page).toHaveURL(/\/vendors$/);
     if (width === 390) {
       await expect(page.locator('.sidebar')).not.toHaveClass(/mobile-open/);
-      await page.getByRole('button', { name: 'Open navigation', exact: true }).click();
+      await openMobile();
     }
     await expect(
-      submenu.getByRole('link', { name: 'Sellers & suppliers', exact: true }),
+      nav.getByRole('link', { name: 'Sellers & suppliers', exact: true }),
     ).toHaveAttribute('aria-current', 'page');
-    await expect(submenu.locator('.active')).toHaveCount(1);
-    await page.screenshot({
-      path: `test-results/portal/properties-navigation-${width}.png`,
-      fullPage: true,
-    });
+    await page.goBack();
+    await expect(page).toHaveURL(/\/inventory\?status=AVAILABLE$/);
+    await page.goto('/property-purchases?from=2026-01-01#purchases');
+    await expect(page).toHaveURL(/\/property-lifecycle\?from=2026-01-01#purchases$/);
+    await page.reload();
+    await openMobile();
+    await expect(nav.getByRole('link', { name: 'Purchases', exact: true })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
     if (width === 1280) {
       await page.getByRole('button', { name: 'Toggle sidebar', exact: true }).click();
-      await trigger.click();
+      await property.click();
       await expect(page.locator('.app-shell')).not.toHaveClass(/sidebar-collapsed/);
-      await expect(submenu).toBeVisible();
+      await expect(propertyLinks).toBeVisible();
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const sidebar = document.querySelector('.sidebar')!.getBoundingClientRect();
+            const content = document.querySelector('.app-main')!.getBoundingClientRect();
+            return Math.round(content.left - sidebar.right);
+          }),
+        )
+        .toBeGreaterThanOrEqual(0);
+    } else {
+      await expect
+        .poll(async () => Math.round((await page.locator('.sidebar').boundingBox())!.x))
+        .toBe(0);
     }
-    await page.goto('/property-purchases');
-    await expect(page).toHaveURL(/\/property-lifecycle$/);
+    await page.screenshot({
+      path: `test-results/portal/workflow-navigation-${width}.png`,
+      animations: 'disabled',
+    });
   });
 }
 
-test('Properties navigation shows only permitted children for finance staff', async ({ page }) => {
+test('workflow navigation shows only permitted destinations for finance staff', async ({
+  page,
+}) => {
   await setup(page);
   await page.route('**/api/v1/auth/me', (route) =>
     route.fulfill({
@@ -2590,12 +2775,161 @@ test('Properties navigation shows only permitted children for finance staff', as
   );
   await page.goto('/vendors');
   const nav = page.getByRole('navigation', { name: 'Main navigation', exact: true });
-  await expect(nav.getByRole('button', { name: 'Properties', exact: true })).toBeVisible();
-  await expect(nav.locator('#properties-submenu').getByRole('link')).toHaveText([
-    'Expenses',
+  await expect(nav.locator('#navigation-people').getByRole('link')).toHaveText([
     'Sellers & suppliers',
+    'Partners',
   ]);
+  await nav.getByRole('button', { name: 'Payments & expenses', exact: true }).click();
+  await expect(nav.locator('#navigation-payments').getByRole('link')).toHaveText([
+    'Supplier payments',
+    'Expenses',
+  ]);
+  await page.goto('/collections?create=1');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+test('dashboard shortcuts open the existing purchase and payment workflows', async ({ page }) => {
+  const { writes } = await setup(page);
+  await page.goto('/dashboard');
+  const actions = page.getByRole('navigation', { name: 'Quick actions', exact: true });
+  await expect(actions.getByRole('link', { name: 'Sell property', exact: true })).toHaveAttribute(
+    'href',
+    '/bookings/new',
+  );
+  await expect(actions.getByRole('link', { name: 'Add expense', exact: true })).toHaveAttribute(
+    'href',
+    '/expenses?create=1',
+  );
+  await actions.getByRole('link', { name: 'Buy property', exact: true }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'New Property Purchase', exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  const purchase = page.getByRole('dialog', { name: 'New Property Purchase', exact: true });
+  await expect(purchase).toBeVisible();
+  await purchase.getByRole('button', { name: 'Close dialog' }).click();
+  await expect(page).toHaveURL(/\/property-lifecycle$/);
+  await page.goto('/dashboard');
+  await actions.getByRole('link', { name: 'Receive payment', exact: true }).click();
+  const payment = page.getByRole('dialog', { name: 'Receive payment', exact: true });
+  await expect(payment).toBeVisible();
+  await payment.getByRole('button', { name: 'Close dialog' }).click();
+  await expect(page).toHaveURL(/\/collections$/);
+  await page.goto('/collections?bookingId=' + id(7) + '&create=1');
+  await expect(payment.getByRole('combobox', { name: /Booking/ })).toContainText(
+    'Property A-104 — Ahmed Buyer',
+  );
+  await payment.getByRole('button', { name: 'Close dialog' }).click();
+  await expect(page).toHaveURL('/collections?bookingId=' + id(7));
+  expect(writes).toHaveLength(0);
+});
+
+test('report destinations keep the filter picker and sidebar in sync with history', async ({
+  page,
+}) => {
+  await setup(page);
+  await page.goto('/reports?kind=outstanding');
+  const nav = page.getByRole('navigation', { name: 'Main navigation', exact: true });
+  await expect(nav.getByRole('link', { name: 'Pending receivables', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await nav.getByRole('link', { name: 'Pending payables', exact: true }).click();
+  await expect(page.getByLabel('Report', { exact: true })).toContainText(
+    'Supplier Balances by Purchase Age',
+  );
+  await expect(nav.getByRole('link', { name: 'Pending payables', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await page.goBack();
+  await expect(page.getByLabel('Report', { exact: true })).toContainText('Pending receivables');
+  await nav.getByRole('button', { name: 'Accounts', exact: true }).click();
+  await nav.getByRole('link', { name: 'Supplier ledger', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Choose a supplier', exact: true })).toBeVisible();
+});
+
+for (const width of [1280, 390]) {
+  test(`reports load defaults and offer nested report selection at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.clock.setFixedTime(new Date('2026-12-31T20:30:00Z'));
+    await setup(page);
+    const requests: URLSearchParams[] = [];
+    await page.route('**/api/v1/projects/*/reports?**', async (route) => {
+      requests.push(new URL(route.request().url()).searchParams);
+      await route.fulfill({
+        json: { success: true, data: { rows: [], summary: {}, currency: 'PKR' } },
+      });
+    });
+    await page.goto('/reports');
+    await expect(page.getByRole('heading', { name: 'No records for these filters' })).toBeVisible();
+    expect(requests.map((params) => Object.fromEntries(params))).toEqual([
+      { kind: 'sales-payment-report', from: '2027-01-01', to: '2027-01-31' },
+    ]);
+    await page.getByLabel('From date', { exact: true }).fill('2026-12-25');
+    await expect(page.getByRole('status')).toContainText('Filters have unapplied changes.');
+    expect(requests).toHaveLength(1);
+    if (width === 1280) {
+      await page.route('**/api/v1/projects/*/reports/exports', (route) =>
+        route.fulfill({
+          status: 422,
+          json: {
+            success: false,
+            error: { code: 'TEST_STOP', message: 'Export stopped by test.' },
+          },
+        }),
+      );
+      const request = page.waitForRequest(
+        (candidate) =>
+          candidate.method() === 'POST' && candidate.url().endsWith('/reports/exports'),
+      );
+      await page.getByRole('button', { name: 'Export PDF' }).click();
+      expect((await request).postDataJSON()).toEqual({
+        format: 'pdf',
+        report: { kind: 'sales-payment-report', from: '2027-01-01', to: '2027-01-31' },
+      });
+    }
+    await page.getByRole('button', { name: 'Apply filters', exact: true }).click();
+    await expect.poll(() => requests.at(-1)?.get('from')).toBe('2026-12-25');
+    await page.reload();
+    await expect(page.getByLabel('From date', { exact: true })).toHaveValue('2026-12-25');
+    await page.getByRole('button', { name: 'Reset filters', exact: true }).click();
+    await expect(page.getByLabel('From date', { exact: true })).toHaveValue('2027-01-01');
+
+    const picker = page.getByLabel('Report', { exact: true });
+    await picker.click();
+    const selectedCategory = page.getByRole('menuitem', { name: 'Sales reports', exact: true });
+    await expect(selectedCategory).toHaveAttribute('data-selected', 'true');
+    const indicators = await selectedCategory
+      .locator('.report-picker-indicators')
+      .evaluate((group) => {
+        const children = group.querySelectorAll('svg');
+        return Math.round(
+          children[1]!.getBoundingClientRect().left - children[0]!.getBoundingClientRect().right,
+        );
+      });
+    expect(indicators).toBe(6);
+    const propertyReports = page.getByRole('menuitem', { name: 'Property reports', exact: true });
+    await expect(page.getByRole('menuitem', { name: 'Inventory', exact: true })).toHaveCount(0);
+    if (width === 390) await propertyReports.click();
+    else await propertyReports.hover();
+    await page.getByRole('menuitem', { name: 'Inventory', exact: true }).click();
+    await expect.poll(() => requests.at(-1)?.toString()).toBe('kind=inventory');
+    await expect(page.getByLabel('From date', { exact: true })).toHaveCount(0);
+
+    await picker.click();
+    const search = page.getByRole('searchbox', { name: 'Search reports' });
+    await search.fill('SUPPLIER LEDG');
+    await expect(
+      page.getByRole('menuitem', { name: /Supplier ledger.*Supplier reports/ }),
+    ).toBeVisible();
+    await search.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Choose a supplier' })).toBeVisible();
+    expect(requests.some((params) => params.get('kind') === 'vendor-ledger')).toBe(false);
+  });
+}
 
 for (const [width, theme] of [
   [1280, 'light'],
@@ -2632,12 +2966,15 @@ for (const [width, theme] of [
       .first()
       .click();
     const dialog = page.getByRole('dialog', { name: 'New Property Purchase', exact: true });
-    await dialog.getByText('Select from Project Inventory', { exact: true }).click();
-    await chooseOption(dialog.getByRole('combobox', { name: 'Choose Property from Inventory' }), unit.id);
-    await dialog.getByRole('button', { name: 'Continue to Next Step', exact: true }).click();
-    await dialog.getByLabel('Agreement / File Reference', { exact: true }).fill('AGR-WORDS-1');
     await dialog.locator('select').first().selectOption(id(25));
-    const price = dialog.getByRole('textbox', { name: 'Agreed Purchase Price', exact: false });
+    await dialog.getByLabel('Property number').fill('WORDS-1');
+    await chooseOption(dialog.getByRole('combobox', { name: /Property type/ }), 'RESIDENTIAL_PLOT');
+    await dialog.getByLabel('Property area').fill('5');
+    await chooseOption(dialog.getByLabel('Area unit'), 'marla');
+    await dialog.getByLabel('Property price').fill('150000');
+    await dialog.getByRole('button', { name: 'Confirm property details', exact: true }).click();
+    await dialog.getByLabel('Agreement / File Reference', { exact: true }).fill('AGR-WORDS-1');
+    const price = dialog.getByRole('textbox', { name: 'Purchase price', exact: false });
     await price.fill('125000.25');
     await expect(price).toHaveValue('125,000.25');
     await expect(price.locator('..').locator('.amount-words')).toHaveText(
@@ -2647,7 +2984,7 @@ for (const [width, theme] of [
     await expect(price.locator('..').locator('.amount-words')).toHaveText('2 lac PKR');
     await price.fill('125000.25');
     const fees = [
-      ['Acquisition brokerage', '1250.50', '1 thousand 2 hundred 50 50/100 PKR'],
+      ['Dealer commission', '1250.50', '1 thousand 2 hundred 50 50/100 PKR'],
       ['Non-recoverable Taxes / Stamp Duty', '500.25', '5 hundred 25/100 PKR'],
       ['Legal & Documentation Fees', '200.50', '2 hundred 50/100 PKR'],
     ] as const;
@@ -2664,22 +3001,17 @@ for (const [width, theme] of [
       fullPage: true,
     });
     await dialog.getByRole('button', { name: 'Continue to Next Step', exact: true }).click();
-    await dialog.getByText('Add Renovation & Building Expenses', { exact: true }).click();
-    const expense = dialog.getByRole('textbox', { name: 'Amount', exact: true });
-    await expense.fill('10000.75');
-    await expect(expense.locator('..').locator('.amount-words')).toHaveText(
-      '10 thousand 75/100 PKR',
-    );
-    await expect(dialog.locator('.pw-grand-total .amount-number')).toHaveText('PKR 136,952.25');
+    await expect(dialog.getByRole('button', { name: /Add expense/i })).toHaveCount(0);
+    await expect(dialog.locator('.pw-grand-total .amount-number')).toHaveText('PKR 126,951.50');
     await expect(dialog.locator('.pw-grand-total .amount-words')).toHaveText(
-      '1 lac 36 thousand 9 hundred 52 25/100 PKR',
+      '1 lac 26 thousand 9 hundred 51 50/100 PKR',
     );
     expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     await page.screenshot({
       path: `test-results/portal/money-expenses-${theme}-${width}.png`,
       fullPage: true,
     });
-    await dialog.getByRole('button', { name: 'Save Draft Acquisition', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Save Purchase Draft', exact: true }).click();
     await expect(dialog).toHaveCount(0);
     const purchase = writes.find((write) => write.path.endsWith('/property-purchases'));
     expect(purchase?.body).toMatchObject({
@@ -2687,9 +3019,9 @@ for (const [width, theme] of [
       brokerage: '1250.50',
       taxes: '500.25',
       legalFees: '200.50',
-      otherCosts: '0.00',
-      expenseItems: [{ name: 'Civil & Structural Work', amount: '10000.75' }],
     });
+    expect(purchase?.body).not.toHaveProperty('expenseItems');
+    expect(purchase?.body).not.toHaveProperty('otherCosts');
   });
 }
 

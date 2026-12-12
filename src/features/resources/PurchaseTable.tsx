@@ -20,11 +20,11 @@ export const purchaseColumnLabels: Record<string, string> = {
   reference: 'Purchase reference',
   title: 'Property & Location',
   unit: 'Project unit / plot',
-  vendor: 'Seller / Vendor',
+  vendor: 'Seller',
   purchaseDate: 'Purchase date',
-  price: 'Base price',
+  price: 'Purchase price',
   otherCosts: 'Taxes & Expenses',
-  total: 'Total acquisition cost',
+  total: 'Total purchase cost',
   status: 'Status & Voucher',
   actions: 'Actions',
 };
@@ -46,10 +46,10 @@ export function PropertyPurchaseGuide() {
             <Building2 size={20} />
           </div>
           <div>
-            <h3>{t('Property Acquisition & Complete Lifecycle Workflow')}</h3>
+            <h3>{t('Property Purchase Process')}</h3>
             <p>
               {t(
-                'Follow the unified 6-step lifecycle: Acquisition from Seller → Expenses Management → Move to Selling → Customer Booking → Sold P&L.',
+                'Record the purchase, add expenses, list the property, book the sale and review profit or loss.',
               )}
             </p>
           </div>
@@ -71,7 +71,7 @@ export function PropertyPurchaseGuide() {
           }}
         >
           <Coins size={14} />
-          <span>{t('Open Property Lifecycle Hub')}</span>
+          <span>{t('Open Property Management')}</span>
           <ArrowRight size={13} />
         </Link>
       </div>
@@ -93,7 +93,7 @@ export function PropertyPurchaseGuide() {
         <div className="purchase-step-card">
           <span className="purchase-step-num">2</span>
           <div>
-            <strong>{t('Post Purchase (Finalize)')}</strong>
+            <strong>{t('Post Purchase')}</strong>
             <p>
               {t(
                 'Review and post to accounts. Records property into project inventory assets and establishes the payable balance owed to the seller.',
@@ -181,9 +181,9 @@ export function purchaseCell(
     return (
       <span
         className="purchase-direct-tag"
-        title={t('Standalone acquisition not mapped to a project inventory unit')}
+        title={t('Purchase recorded without a linked property')}
       >
-        {t('Direct Acquisition')}
+        {t('Direct Purchase')}
       </span>
     );
   }
@@ -253,7 +253,7 @@ export function purchaseCell(
         <strong className="numeric purchase-total-cost">
           <Money value={record.total} />
         </strong>
-        <small className="muted">{t('Total acquisition')}</small>
+        <small className="muted">{t('Total purchase cost')}</small>
       </div>
     );
   }
@@ -272,7 +272,7 @@ export function purchaseCell(
           </span>
           <small className="muted purchase-status-hint">
             <Clock size={10} aria-hidden />
-            {t('Post to finalize')}
+            {t('Post purchase')}
           </small>
         </div>
       );
@@ -284,10 +284,10 @@ export function purchaseCell(
         <div className="purchase-cell-stack">
           <span
             className="badge badge-success"
-            title={t('Finalized: Recorded into general ledger & inventory.')}
+            title={t('Posted to the General Ledger and inventory.')}
           >
             <span className="status-dot" />
-            {t('Posted (Finalized)')}
+            {t('Posted')}
           </span>
           {jvRef ? (
             <button
@@ -314,7 +314,7 @@ export function purchaseCell(
         <div className="purchase-cell-stack">
           <span className="badge badge-danger" title={reason || t('Purchase voided')}>
             <span className="status-dot" />
-            {t('Voided (Cancelled)')}
+            {t('Voided')}
           </span>
           {reason ? (
             <small className="muted purchase-void-reason" title={reason}>

@@ -1,6 +1,6 @@
 import { t, useLocale } from '../../lib/i18n';
 import { useState, useEffect } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Building2,
@@ -14,20 +14,20 @@ import {
   Plus,
   ArrowUpRight,
   WifiOff,
-  Users,
-  UserPlus,
-  FileSpreadsheet,
-  QrCode,
 } from 'lucide-react';
 import { useAuth, can } from '../../stores/auth';
 import { usePreferences } from '../../stores/preferences';
+import { resources, actionTitle } from '../../features/resources/catalog';
 import {
-  navItems,
-  resources,
-  resourcePath,
-  actionsFor,
-  actionTitle,
-} from '../../features/resources/catalog';
+  canVisit,
+  createOperation,
+  dashboardPage,
+  navigationContext,
+  navigationGroups,
+  reportsPage,
+  workflowShortcuts,
+  type NavigationPage,
+} from '../../lib/navigation';
 import { api, queryString } from '../../lib/api';
 import { confirmDiscard } from '../../hooks/use-unsaved';
 import { queryClient } from '../../lib/query';
@@ -38,7 +38,6 @@ import { OperationDialog } from '../OperationDialog';
 import { LanguageSelector } from '../LanguageSelector';
 import { BrandLogo } from '../BrandLogo';
 import { SearchSelect } from '../SearchSelect';
-const propertySlugs = ['property-lifecycle', 'inventory', 'expenses', 'vendors'];
 export default function Shell() {
   useLocale();
   const user = useAuth((s) => s.user)!;
@@ -53,32 +52,26 @@ export default function Shell() {
   const [quick, setQuick] = useState(false);
   const [action, setAction] = useState<{ operation: Operation; title: string } | null>(null);
 
-  const isMembersActive =
-    location.pathname.startsWith('/customers') || location.pathname.startsWith('/members');
-  const [membersOpen, setMembersOpen] = useState(isMembersActive);
-  const isPropertiesActive = propertySlugs.some(
-    (slug) => location.pathname === '/' + slug || location.pathname.startsWith('/' + slug + '/'),
-  );
-  const [propertiesOpen, setPropertiesOpen] = useState(isPropertiesActive);
-  const propertyNavigation = propertySlugs.flatMap((slug) => {
-    const item = navItems.find((item) => item.slug === slug);
-    return item && can(item.permission) ? [item] : [];
+  const { page, group, activeTo } = navigationContext(location.pathname, location.search);
+  const [groupOverrides, setGroupOverrides] = useState<{
+    key: string;
+    open: Record<string, boolean>;
+  }>({
+    key: location.key,
+    open: {},
   });
-  const sidebarItems = navItems.filter((item) =>
-    item.slug === 'inventory'
-      ? propertyNavigation.length > 0
-      : !propertySlugs.includes(item.slug) && can(item.permission),
-  );
-
-  useEffect(() => {
-    if (isPropertiesActive) setPropertiesOpen(true);
-  }, [isPropertiesActive, location.pathname]);
-
-  useEffect(() => {
-    if (isMembersActive) {
-      setMembersOpen(true);
-    }
-  }, [isMembersActive]);
+  const expanded = groupOverrides.key === location.key ? groupOverrides.open : {};
+  const shortcuts = workflowShortcuts();
+  const extraCreate = resources
+    .filter(
+      (resource) =>
+        ['projects', 'inventory', 'customers'].includes(resource.slug) &&
+        (resource.global || preferences.projectId),
+    )
+    .flatMap((resource) => {
+      const operation = createOperation(resource.slug);
+      return operation ? [{ resource, operation }] : [];
+    });
   const projects = useQuery({
     queryKey: ['projects-picker', projectSearch],
     enabled: can('projects.read'),
@@ -115,10 +108,7 @@ export default function Shell() {
     if (currentProjectId && !userProjectIds.has(currentProjectId)) {
       setProject('', '');
     } else if (!currentProjectId && projects.data?.items) {
-      const allowed = projects.data.items.find(
-        (p) =>
-          userProjectIds.has(String(p.id)),
-      );
+      const allowed = projects.data.items.find((p) => userProjectIds.has(String(p.id)));
       if (allowed) {
         setProject(
           String(allowed.id),
@@ -131,6 +121,7 @@ export default function Shell() {
   }, [projects.data, user?.projects, currentProjectId, setProject]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobile(false);
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault();
         setSearch((s) => !s);
@@ -146,20 +137,22 @@ export default function Shell() {
       window.removeEventListener('offline', connected);
     };
   }, []);
-  const slug = location.pathname.split('/')[1] ?? 'dashboard';
-  const current = [...navItems, ...resources].find((n) => n.slug === slug);
-  const customerPages: Record<string, string> = {
-    register: 'Customer registration',
-    ledgers: 'Customer ledgers',
-    qr: 'Customer QR codes',
-  };
-  const currentLabel =
-    (isMembersActive && customerPages[location.pathname.split('/')[2] ?? '']) ||
-    (location.pathname === '/bookings/new' ? 'New booking' : current?.label) ||
-    'Workspace';
-  const groups = [
-    ...new Set(sidebarItems.filter((n) => n.group !== 'Personal').map((n) => n.group)),
-  ];
+  function navigationLink(item: NavigationPage, nested = false) {
+    const active = activeTo === item.to;
+    return (
+      <Link
+        key={item.to}
+        to={item.to}
+        onClick={() => setMobile(false)}
+        className={(nested ? 'nav-sub-item' : 'nav-item') + (active ? ' active' : '')}
+        aria-current={active ? 'page' : undefined}
+        title={t(item.label)}
+      >
+        <item.icon size={nested ? 14 : 18} aria-hidden />
+        <span>{t(item.label)}</span>
+      </Link>
+    );
+  }
   async function selectProject(p: Row) {
     if (p.id !== preferences.projectId && !(await confirmDiscard())) return;
     preferences.setProject(
@@ -183,7 +176,7 @@ export default function Shell() {
           onClick={() => setMobile(false)}
         />
       )}
-      <aside className={'sidebar ' + (mobile ? 'mobile-open' : '')}>
+      <aside id="staff-sidebar" className={'sidebar ' + (mobile ? 'mobile-open' : '')}>
         <NavLink to="/dashboard" className="brand" aria-label="Etihad Real Estate">
           <BrandLogo className="sidebar-logo-full" decorative />
           <BrandLogo variant="symbol" className="sidebar-logo-compact" decorative />
@@ -194,10 +187,12 @@ export default function Shell() {
             triggerClassName="project-switcher"
             ariaLabel={t('Switch project')}
             value={preferences.projectId}
-            options={(projects.data?.items ?? []).filter((p) => user.projects.some((access) => access.projectId === String(p.id))).map((p) => ({
-              value: p.id!,
-              label: String(p.name),
-            }))}
+            options={(projects.data?.items ?? [])
+              .filter((p) => user.projects.some((access) => access.projectId === String(p.id)))
+              .map((p) => ({
+                value: p.id!,
+                label: String(p.name),
+              }))}
             search={projectSearch}
             onSearch={setProjectSearch}
             searchLabel={t('Search projects')}
@@ -225,153 +220,56 @@ export default function Shell() {
           />
         </div>
         <nav className="sidebar-nav" aria-label={t('Main navigation')}>
-          {groups.map((group) => (
-            <div className="nav-group" key={t(group)}>
-              <div className="nav-label">{t(group)}</div>
-              {sidebarItems
-                .filter((n) => n.group === group)
-                .map((n) => {
-                  if (n.slug === 'inventory') {
-                    return (
-                      <div className={`nav-dropdown ${propertiesOpen ? 'open' : ''}`} key={n.slug}>
-                        <button
-                          type="button"
-                          className={`nav-item nav-dropdown-trigger ${isPropertiesActive ? 'active-parent' : ''} ${propertiesOpen ? 'open' : ''}`}
-                          onClick={() => {
-                            if (sidebarCollapsed) {
-                              preferences.toggleSidebar();
-                              setPropertiesOpen(true);
-                            } else {
-                              setPropertiesOpen((open) => !open);
-                            }
-                          }}
-                          title={t('Properties')}
-                          aria-expanded={propertiesOpen && !sidebarCollapsed}
-                          aria-controls="properties-submenu"
-                        >
-                          <Building2 size={18} />
-                          <span>{t('Properties')}</span>
-                          <ChevronDown size={14} className="nav-chevron" />
-                        </button>
-                        {propertiesOpen && !sidebarCollapsed && (
-                          <div className="nav-sub-menu" id="properties-submenu">
-                            {propertyNavigation.map((item) => (
-                              <NavLink
-                                key={item.slug}
-                                to={'/' + item.slug}
-                                onClick={() => setMobile(false)}
-                                className={({ isActive }) =>
-                                  'nav-sub-item ' + (isActive ? 'active' : '')
-                                }
-                              >
-                                <item.icon size={14} />
-                                <span>
-                                  {t(item.slug === 'inventory' ? 'All properties' : item.label)}
-                                </span>
-                              </NavLink>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  }
-                  if (n.slug === 'customers') {
-                    return (
-                      <div className={`nav-dropdown ${membersOpen ? 'open' : ''}`} key={n.slug}>
-                        <button
-                          type="button"
-                          className={`nav-item nav-dropdown-trigger ${isMembersActive ? 'active-parent' : ''} ${membersOpen ? 'open' : ''}`}
-                          onClick={() => {
-                            if (sidebarCollapsed) {
-                              preferences.toggleSidebar();
-                              setMembersOpen(true);
-                            } else {
-                              setMembersOpen((prev) => !prev);
-                            }
-                          }}
-                          title={t(n.label)}
-                          aria-expanded={membersOpen && !sidebarCollapsed}
-                        >
-                          <n.icon size={18} />
-                          <span>{t(n.label)}</span>
-                          <ChevronDown size={14} className="nav-chevron" />
-                        </button>
-                        {membersOpen && !sidebarCollapsed && (
-                          <div className="nav-sub-menu">
-                            <NavLink
-                              to="/members/register"
-                              onClick={() => setMobile(false)}
-                              className={({ isActive }) =>
-                                'nav-sub-item ' + (isActive ? 'active' : '')
-                              }
-                            >
-                              <UserPlus size={14} />
-                              <span>{t('Customer registration')}</span>
-                            </NavLink>
-                            <NavLink
-                              to="/customers"
-                              end
-                              onClick={() => setMobile(false)}
-                              className={({ isActive }) =>
-                                'nav-sub-item ' +
-                                (isActive ||
-                                (location.pathname === '/customers' &&
-                                  !location.pathname.includes('/register') &&
-                                  !location.pathname.includes('/ledgers') &&
-                                  !location.pathname.includes('/qr'))
-                                  ? 'active'
-                                  : '')
-                              }
-                            >
-                              <Users size={14} />
-                              <span>{t('All customers')}</span>
-                            </NavLink>
-                            <NavLink
-                              to="/members/ledgers"
-                              onClick={() => setMobile(false)}
-                              className={({ isActive }) =>
-                                'nav-sub-item ' + (isActive ? 'active' : '')
-                              }
-                            >
-                              <FileSpreadsheet size={14} />
-                              <span>{t('Customer ledgers')}</span>
-                            </NavLink>
-                            <NavLink
-                              to="/members/qr"
-                              onClick={() => setMobile(false)}
-                              className={({ isActive }) =>
-                                'nav-sub-item ' + (isActive ? 'active' : '')
-                              }
-                            >
-                              <QrCode size={14} />
-                              <span>{t('Customer QR codes')}</span>
-                            </NavLink>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <NavLink
-                      key={n.slug}
-                      to={'/' + n.slug}
-                      onClick={() => setMobile(false)}
-                      title={t(n.label)}
-                      className={({ isActive }) => 'nav-item ' + (isActive ? 'active' : '')}
+          {navigationLink(dashboardPage)}
+          {navigationGroups.map((section) => {
+            const pages = section.pages.filter(canVisit);
+            const active = group?.id === section.id && pages.some((item) => item.to === activeTo);
+            const open =
+              !sidebarCollapsed && (expanded[section.id] ?? (active || section.id === 'property'));
+            if (!pages.length && (section.id !== 'administration' || !canVisit(reportsPage)))
+              return null;
+            return (
+              <div className="nav-group" key={section.id}>
+                {section.id === 'administration' &&
+                  canVisit(reportsPage) &&
+                  navigationLink(reportsPage)}
+                {pages.length > 0 && (
+                  <div className="nav-dropdown">
+                    <button
+                      type="button"
+                      title={t(section.label)}
+                      aria-expanded={open}
+                      aria-controls={`navigation-${section.id}`}
+                      className={`nav-item nav-dropdown-trigger${active ? ' active-parent' : ''}${open ? ' open' : ''}`}
+                      onClick={() => {
+                        if (sidebarCollapsed) preferences.toggleSidebar();
+                        setGroupOverrides({
+                          key: location.key,
+                          open: { ...expanded, [section.id]: !open },
+                        });
+                      }}
                     >
-                      <n.icon size={18} />
-                      <span>{t(n.label)}</span>
-                    </NavLink>
-                  );
-                })}
-            </div>
-          ))}
+                      <section.icon size={18} aria-hidden />
+                      <span>{t(section.label)}</span>
+                      <ChevronDown size={14} className="nav-chevron" aria-hidden />
+                    </button>
+                    <div id={`navigation-${section.id}`} hidden={!open}>
+                      {open && (
+                        <div className="nav-sub-menu">
+                          {pages.map((item) => navigationLink(item, true))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </nav>
         <div className="sidebar-bottom">
           <div className="workspace-note">
             <span className="live-dot" />
-            <span>{t('Connected to your portfolio')}</span>
+            <span>{t('Connected to your projects')}</span>
             <ArrowUpRight size={14} />
           </div>
           <button
@@ -398,6 +296,8 @@ export default function Shell() {
               size="icon"
               className="mobile-menu"
               aria-label={t('Open navigation')}
+              aria-expanded={mobile}
+              aria-controls="staff-sidebar"
               onClick={() => setMobile(true)}
             >
               <Menu size={20} />
@@ -412,7 +312,12 @@ export default function Shell() {
               <ChevronsLeft size={18} />
             </Button>
             <span className="breadcrumb">
-              {t('Workspace')} <span>/</span> <strong>{t(currentLabel)}</strong>
+              {group && (
+                <>
+                  {t(group.label)} <span>/</span>{' '}
+                </>
+              )}
+              <strong>{t(page?.label ?? 'Workspace')}</strong>
             </span>
           </div>
           <div className="topbar-actions">
@@ -473,39 +378,36 @@ export default function Shell() {
         description={t('Actions available to you in this workspace.')}
       >
         <div className="quick-grid">
-          {resources
-            .filter(
-              (r) =>
-                ['projects', 'customers', 'inventory', 'collections'].includes(r.slug) &&
-                (r.global || preferences.projectId),
-            )
-            .flatMap((r) =>
-              actionsFor(r)
-                .filter((op) => op.path === resourcePath(r))
-                .map((op) => (
-                  <button
-                    key={op.id}
-                    onClick={() => {
-                      setQuick(false);
-                      setAction({ operation: op, title: actionTitle(op, r) });
-                    }}
-                  >
-                    <r.icon size={22} />
-                    <strong>{t(actionTitle(op, r))}</strong>
-                  </button>
-                )),
-            )}
-          {can('bookings.create') && preferences.projectId && (
+          {preferences.projectId &&
+            shortcuts
+              .filter(
+                (item) =>
+                  item.label !== 'View pending payments' && item.to !== '/customers/register',
+              )
+              .map((item) => (
+                <button
+                  key={item.to}
+                  onClick={() => {
+                    setQuick(false);
+                    navigate(item.to);
+                  }}
+                >
+                  <item.icon size={22} />
+                  <strong>{t(item.label)}</strong>
+                </button>
+              ))}
+          {extraCreate.map(({ resource, operation }) => (
             <button
+              key={operation.id}
               onClick={() => {
                 setQuick(false);
-                navigate('/bookings/new');
+                setAction({ operation, title: actionTitle(operation, resource) });
               }}
             >
-              <Plus size={22} />
-              <strong>{t('New booking')}</strong>
+              <resource.icon size={22} />
+              <strong>{t(actionTitle(operation, resource))}</strong>
             </button>
-          )}
+          ))}
         </div>
       </Modal>
       {action && <OperationDialog {...action} onClose={() => setAction(null)} />}

@@ -336,7 +336,7 @@ export function ProjectDetail({ record, onClose }: { record: Row; onClose: () =>
                         <span className="project-rule-icon">
                           <Percent size={22} />
                         </span>
-                        <h3>{t('Minimum down payment')}</h3>
+                        <h3>{t('Minimum advance payment')}</h3>
                         <strong className="project-rule-value">
                           {detail.downPaymentPercent == null
                             ? '—'
@@ -357,7 +357,7 @@ export function ProjectDetail({ record, onClose }: { record: Row; onClose: () =>
                     </div>
                     <div className="project-info-note">
                       <Wallet size={19} />
-                      <p>{t('Full payment bookings do not require a down payment.')}</p>
+                      <p>{t('An advance payment is required only for installment bookings.')}</p>
                     </div>
                   </div>
                 )}
@@ -374,7 +374,7 @@ export function ProjectDetail({ record, onClose }: { record: Row; onClose: () =>
                         <section className="project-info-card">
                           <CalendarDays size={21} />
                           <h3>{t('Installment Plan')}</h3>
-                          <p>{t('Set a down payment and scheduled installments.')}</p>
+                          <p>{t('Set an advance payment and installment dates.')}</p>
                         </section>
                       </div>
                     )}

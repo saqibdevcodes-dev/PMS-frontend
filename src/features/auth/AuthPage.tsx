@@ -86,7 +86,7 @@ export default function AuthPage() {
           </h2>
           <p>
             {mode === 'login'
-              ? t('Sign in to bring your portfolio into focus.')
+              ? t('Sign in to manage your properties.')
               : mode === 'forgot'
                 ? t('We’ll send recovery instructions to your email.')
                 : t('Enter your recovery token and choose a strong password.')}

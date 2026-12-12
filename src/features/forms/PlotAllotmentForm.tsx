@@ -238,8 +238,8 @@ function AllotmentEditor({ projectId }: { projectId: string }) {
                   <td>{field('price', 'Total plot price')}</td>
                 </tr>
                 <tr>
-                  <th>Down Payment Received</th>
-                  <td>{field('down', 'Down payment received')}</td>
+                  <th>Advance Payment Received</th>
+                  <td>{field('down', 'Advance payment received')}</td>
                 </tr>
                 <tr>
                   <th>Balance Amount</th>
@@ -250,11 +250,11 @@ function AllotmentEditor({ projectId }: { projectId: string }) {
           </section>
           <section
             className="allotment-paper allotment-payment"
-            aria-label="Payment schedule and terms page"
+            aria-label="Installment plan and terms page"
           >
-            <h2 className="allotment-red">PAYMENT SCHEDULE</h2>
+            <h2 className="allotment-red">INSTALLMENT PLAN</h2>
             <p className="allotment-plan-intro">
-              The payment plan for the above-mentioned plot is as follows:
+              Installment plan for this plot:
             </p>
             <table className="allotment-schedule">
               <tbody>
@@ -263,7 +263,7 @@ function AllotmentEditor({ projectId }: { projectId: string }) {
                   <td>{repeated('price')}</td>
                 </tr>
                 <tr>
-                  <td>Down Payment</td>
+                  <td>Advance Payment</td>
                   <td>{repeated('down')}</td>
                 </tr>
                 <tr>

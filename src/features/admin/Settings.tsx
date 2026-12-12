@@ -153,7 +153,7 @@ function ProjectSettings({ projectId }: { projectId: string }) {
                 <>
                   <dl className="settings-rule-grid">
                     <div>
-                      <dt><Percent size={18} />{t('Minimum down payment')}</dt>
+                      <dt><Percent size={18} />{t('Minimum advance payment')}</dt>
                       <dd>{String(project.data.downPaymentPercent)}<small>%</small></dd>
                       <p>{t('Required for installment bookings. Full-payment bookings have no down-payment requirement.')}</p>
                     </div>

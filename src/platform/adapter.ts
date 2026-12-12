@@ -217,7 +217,7 @@ export async function enablePush(register: (token: string) => Promise<void>) {
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => {
       void cleanup();
-      reject(new Error('Push registration timed out. Check the native provider configuration.'));
+      reject(new Error('Push registration timed out. Check the app’s notification settings.'));
     }, 30000);
     const listeners = [
       PushNotifications.addListener('registration', (token) => {

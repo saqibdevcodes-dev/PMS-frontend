@@ -4,10 +4,32 @@ export const fieldLabels: Record<string, string> = {
   vendorId: 'Seller or supplier',
   fileReference: 'Purchase agreement reference',
   purchaseDate: 'Purchase date',
-  taxes: 'Non-recoverable acquisition taxes',
-  legalFees: 'Acquisition legal fees',
-  brokerage: 'Acquisition brokerage',
-  otherCosts: 'Other direct acquisition costs',
+  acquisitionCost: 'Total purchase cost',
+  acquisitionDate: 'Purchase date',
+  fifoSequence: 'Purchase sequence',
+  valuationBasis: 'Cost basis',
+  contributions: 'Partner investments',
+  buyPrice: 'Purchase price',
+  askingPrice: 'Demand price',
+  listedPrice: 'Demand price',
+  listPrice: 'Demand price',
+  brokerName: 'Property dealer',
+  brokerageFee: 'Dealer commission',
+  vendor: 'Supplier',
+  supplierOutstanding: 'Amount owed to supplier',
+  outstandingReceivable: 'Pending receivables',
+  operatingExpenses: 'Running expenses',
+  outstanding: 'Remaining balance',
+  unallocated: 'Unadjusted payment',
+  payer: 'Paid by',
+  beneficiary: 'Paid to',
+  downPayment: 'Advance payment',
+  verifiedCollections: 'Verified payments',
+  advanceCredit: 'Advance credit',
+  taxes: 'Non-recoverable purchase taxes',
+  legalFees: 'Purchase legal fees',
+  brokerage: 'Dealer commission',
+  otherCosts: 'Other direct purchase costs',
   ...ownershipLabels,
   createdAt: 'Creation Time',
   location: 'Location',
@@ -22,9 +44,9 @@ export const fieldLabels: Record<string, string> = {
   typeDetails: 'Other property type',
   size: 'Property area',
   plannedPlotCount: 'Planned plots',
-  plannedPlotArea: 'Total plot area',
-  purchasedArea: 'Purchased land area',
-  nonPlotAreas: 'Non-plot area (wastage)',
+  plannedPlotArea: 'Planned plot area',
+  purchasedArea: 'Total project area',
+  nonPlotAreas: 'Wastage',
   plotAreaUnit: 'Plot area unit',
   measurementUnit: 'Area unit',
   features: 'Property features',
@@ -45,7 +67,7 @@ export const fieldLabels: Record<string, string> = {
   identity: 'National ID or passport number',
   identityType: 'Identity document type',
   identityLast4: 'ID ending in',
-  downPaymentPercent: 'Minimum down payment (%)',
+  downPaymentPercent: 'Minimum advance payment (%)',
   ndcValidityDays: 'Clearance certificate validity (days)',
   customerId: 'Member',
   buyerId: 'New owner',
@@ -91,8 +113,11 @@ export const fieldHelp: Record<string, [string, string]> = {
     'e.g. 100',
     'Enter the total number of residential and commercial plots planned for this project.',
   ],
-  purchasedArea: ['e.g. 100', 'Total land bought for this project, in the project area unit. Leave blank for projects whose purchased area is not yet known.'],
-  nonPlotAreas: ['e.g. Park, roads or shared facilities', 'Add each non-plot allocation in the project area unit. For 100 marla bought and 20 marla of parks and roads, total plot area must be 80 marla or less.'],
+  purchasedArea: ['e.g. 100', 'Original project area before deducting wastage.'],
+  nonPlotAreas: [
+    'e.g. Park, roads or shared facilities',
+    'Add a separate area for each road, park or shared facility.',
+  ],
   plannedPlotArea: [
     'e.g. 500',
     'Enter the combined area of all planned plots. Existing property areas stay unchanged. Correct any plots using another unit in Properties before adding more plots.',
@@ -167,7 +192,7 @@ export function guidanceFor(field: string, path: string): [string, string] | und
   if (field === 'price' && path.includes('/property-purchases'))
     return [
       'e.g. 5000000.00',
-      'The agreed property price owed to the seller, excluding the additional acquisition costs below.',
+      'Enter the agreed price payable to the seller. Enter additional purchase costs below.',
     ];
   if (field === 'vendorId' && path.includes('/property-purchases'))
     return [
@@ -177,7 +202,7 @@ export function guidanceFor(field: string, path: string): [string, string] | und
   if (field === 'otherCosts' && path.includes('/property-purchases'))
     return [
       '0',
-      'Only include direct acquisition costs. Exclude recoverable taxes, selling costs and general administration.',
+      'Include costs directly related to the purchase. Record recoverable taxes, selling costs and general expenses separately.',
     ];
   if (field === 'name' && /^\/projects(?:\/\{projectId\})?$/.test(path))
     return ['e.g. Garden Homes', 'Use the name customers and staff know this project by.'];
@@ -219,13 +244,13 @@ export const roleDescriptions: Record<string, string> = {
     'Reviews project performance and confirms bookings, discounts, ownership changes and refunds.',
   'Project Manager':
     'Manages project settings and properties, and confirms bookings and property handovers.',
-  'Sales Manager': 'Manages customers, bookings and payment schedules.',
+  'Sales Manager': 'Manages customers, bookings and installment plans.',
   'Sales Executive': 'Adds customers and prepares bookings.',
   'Finance Manager':
     'Records and verifies payments, manages accounting entries and reviews refunds.',
   'Finance Officer':
     'Records incoming payments and views customer, booking and account information.',
-  'Recovery Officer': 'Tracks overdue installments and follows up outstanding customer payments.',
+  'Recovery Officer': 'Tracks overdue installments and follows up with customers.',
   'Customer Service':
     'Updates customer details, manages documents and prepares property handovers.',
   Auditor: 'Views records and reports for review without changing them.',

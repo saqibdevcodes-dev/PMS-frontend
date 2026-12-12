@@ -4,7 +4,8 @@ import { Command } from 'cmdk';
 import { useQueries } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Search, ArrowUpRight } from 'lucide-react';
-import { resources, navItems, resourcePath } from '../../features/resources/catalog';
+import { resources, resourcePath } from '../../features/resources/catalog';
+import { canVisit, navigationPages } from '../../lib/navigation';
 import { usePreferences } from '../../stores/preferences';
 import { can } from '../../stores/auth';
 import { api, queryString } from '../../lib/api';
@@ -59,12 +60,14 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         <Command.List>
           <Command.Empty>{t('No matching records or pages.')}</Command.Empty>
           <Command.Group heading="Go to">
-            {navItems
+            {navigationPages
               .filter(
-                (n) => can(n.permission) && n.label.toLowerCase().includes(search.toLowerCase()),
+                (n) => canVisit(n) && [n.label, t(n.label)].some((label) =>
+                  label.toLowerCase().includes(search.trim().toLowerCase()),
+                ),
               )
               .map((n) => (
-                <Command.Item key={n.slug} value={n.slug} onSelect={() => go('/' + n.slug)}>
+                <Command.Item key={n.to} value={n.to} onSelect={() => go(n.to)}>
                   <n.icon size={17} />
                   <span>{t(n.label)}</span>
                   <ArrowUpRight size={14} />

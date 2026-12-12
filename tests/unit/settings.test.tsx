@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import Settings from '../../src/features/admin/Settings';
 import { OperationDialog } from '../../src/components/OperationDialog';
 import { operation } from '../../src/lib/contract';
-import { specialNav } from '../../src/features/resources/catalog';
+import { navigationPages } from '../../src/lib/navigation';
 import { t } from '../../src/lib/i18n';
 import { usePreferences } from '../../src/stores/preferences';
 import { useAuth } from '../../src/stores/auth';
@@ -73,13 +73,13 @@ afterEach(() => {
 
 it('names Settings and separates selected-project details, rules and personal language', async () => {
   const { fetcher } = setup();
-  expect(specialNav.find((item) => item.slug === 'settings')).toMatchObject({ label: 'Settings', permission: 'projects.read' });
+  expect(navigationPages.find((item) => item.to === '/settings')).toMatchObject({ label: 'Settings', permissions: ['projects.read'] });
   expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeDefined();
   const details = screen.getByRole('region', { name: 'Project details' });
   const rules = screen.getByRole('region', { name: 'Project settings' });
   expect(await within(details).findByText('office@example.test')).toBeDefined();
-  expect(await within(rules).findByText('Minimum down payment')).toBeDefined();
-  expect(within(details).queryByText('Minimum down payment')).toBeNull();
+  expect(await within(rules).findByText('Minimum advance payment')).toBeDefined();
+  expect(within(details).queryByText('Minimum advance payment')).toBeNull();
   expect(screen.getByRole('region', { name: 'System language' })).toBeDefined();
   expect(fetcher.mock.calls.some(([url]) => url.includes('/companies'))).toBe(false);
 });
@@ -188,7 +188,7 @@ it('explains missing read permission without requesting data', () => {
 it('validates rule boundaries and saves only the displayed project rules', async () => {
   const { patches } = setup();
   fireEvent.click(await screen.findByRole('button', { name: 'Edit project settings' }));
-  const payment = screen.getByLabelText(/^Minimum down payment/), days = screen.getByLabelText(/^Clearance certificate validity/);
+  const payment = screen.getByLabelText(/^Minimum advance payment/), days = screen.getByLabelText(/^Clearance certificate validity/);
   fireEvent.change(payment, { target: { value: '101' } });
   fireEvent.change(days, { target: { value: '0' } });
   fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));

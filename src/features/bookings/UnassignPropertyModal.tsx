@@ -186,7 +186,7 @@ export function UnassignPropertyModal({
           </div>
           <div>
             <span style={{ fontSize: 12, color: 'var(--muted)', display: 'block' }}>
-              {t('Total Cleared Collections')}
+              {t('Total Cleared Payments')}
             </span>
             <strong style={{ fontSize: 16, color: 'var(--primary)' }}>
               <Money value={effectiveCollected} currency={currency} />

@@ -1,3 +1,4 @@
+import { formatLandArea } from '../lib/land-area';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { operation, projectRoot } from '../lib/contract';
@@ -24,6 +25,7 @@ export function ProjectLandUse({ projectId }: { projectId: string }) {
   const edit = operation('patch', projectRoot);
   const fields = [
     'purchasedArea',
+    'marlaSquareFeet',
     'nonPlotAreas',
     'plannedPlotCount',
     'plannedPlotArea',
@@ -42,7 +44,7 @@ export function ProjectLandUse({ projectId }: { projectId: string }) {
   return (
     <>
       <section className="plot-capacity-notice" aria-label={t('Project land use')}>
-        <strong>{t('Project wastage / non-plot areas')}</strong>
+        <strong>{t('Project land use')}</strong>
         <p>
           {t(
             'Parks, roads and shared facilities are non-plot land, recorded separately from saleable plots.',
@@ -60,6 +62,13 @@ export function ProjectLandUse({ projectId }: { projectId: string }) {
             </Button>
           </div>
         )}
+        {Boolean(land.needsReview) && (
+          <p role="status">
+            {t(
+              'Review existing land and plot measurements. Some areas cannot be reconciled with the project totals.',
+            )}
+          </p>
+        )}
         {!land.configured && (
           <p>
             {t(
@@ -71,16 +80,19 @@ export function ProjectLandUse({ projectId }: { projectId: string }) {
           <>
             <div className="plot-capacity-values">
               {[
-                ['Purchased land', land.purchasedArea],
-                ['Non-plot area (wastage)', land.nonPlotArea],
-                ['Land available for plots', land.netPlotArea],
-                ['Planned plot area', land.plannedPlotArea],
-                ['Unallocated land', land.unallocatedArea],
+                ['Total project area', land.purchasedArea],
+                ['Total wastage', land.nonPlotArea],
+                ['Wastage (%)', land.wastagePercentage],
+                ['Net saleable area', land.netPlotArea],
+                ['Allocated area', land.allocatedArea],
+                ['Remaining available area', land.remainingAvailableArea],
               ].map(([label, value]) => (
                 <div key={String(label)}>
                   <span>{t(String(label))}</span>
                   <b>
-                    {String(value ?? '—')} {unit}
+                    {label === 'Wastage (%)' && value != null
+                      ? String(value) + '%'
+                      : formatLandArea(value, unit)}
                   </b>
                 </div>
               ))}
@@ -89,7 +101,8 @@ export function ProjectLandUse({ projectId }: { projectId: string }) {
               <ul>
                 {asRows(land.allocations).map((allocation, index) => (
                   <li key={index}>
-                    {String(allocation.name)}: {String(allocation.area)} {unit}
+                    {String(allocation.name)}:{' '}
+                    {formatLandArea(allocation.area, allocation.unit ?? unit)}
                   </li>
                 ))}
               </ul>

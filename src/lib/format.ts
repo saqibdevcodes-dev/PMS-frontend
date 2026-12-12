@@ -8,10 +8,13 @@ import { usePreferences } from '../stores/preferences';
 export function humanize(value: string) {
   if (value === 'FULL_PAYMENT') return t('Full Payment');
   if (value === 'INSTALLMENTS') return t('Installment Plan');
+  if (value === 'CONTRIBUTION') return t('Capital investment');
+  if (value === 'OPERATING') return t('Running expense');
+  if (value === 'CAPITALIZED') return t('Capitalized expense');
   if (value === 'createdAt') return t('Creation Time');
   if (value === 'APPROVED') return t('Ready');
   if (value === 'RESERVED') return t('Unavailable');
-  if (/^[a-z]+\.[a-z_.]+$/.test(value)) return permissionLabel(value);
+  if (/^[a-z_]+\.[a-z_.]+$/.test(value)) return permissionLabel(value);
   if (fieldLabels[value] && !['name', 'type', 'amount', 'code'].includes(value))
     return t(fieldLabels[value]);
   return t(
@@ -22,6 +25,9 @@ export function humanize(value: string) {
       .toLowerCase()
       .replace(/^./, (s) => s.toUpperCase()),
   );
+}
+export function installmentLabel(value: unknown) {
+  return t(value === 'Down payment' ? 'Advance payment' : String(value ?? ''));
 }
 export function money(
   value: unknown,

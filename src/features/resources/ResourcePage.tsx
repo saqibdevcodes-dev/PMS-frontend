@@ -1,3 +1,4 @@
+import { PlotCapacityNotice } from '../../components/PlotCapacityNotice';
 import { Money } from '../../components/Money';
 import { ProjectDetail } from './ProjectDetail';
 import { errorMessage } from '../../lib/error-messages';
@@ -6,7 +7,7 @@ import { OwnershipGuide } from '../../components/OwnershipVerification';
 import { useState, useEffect, useMemo } from 'react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { RecordImage } from '../../components/ImageUpload';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import {
   Plus,
@@ -31,6 +32,7 @@ import { can } from '../../stores/auth';
 import { platform, scanCode } from '../../platform/adapter';
 import { toast } from 'sonner';
 import { asRows, row, type Row, type Page, type Operation } from '../../lib/types';
+import { buyProperty, canVisit, navigationContext, relatedNavigation } from '../../lib/navigation';
 import { humanize, labelOf, date } from '../../lib/format';
 import { Button, PageHeading, ErrorState, EmptyState, Badge } from '../../components/ui';
 import { DataTable } from '../../components/DataTable';
@@ -137,14 +139,17 @@ export default function ResourcePage({ slug }: { slug: string }) {
   const projectId = usePreferences((s) => s.projectId);
   const setProject = usePreferences((s) => s.setProject);
   const navigate = useNavigate();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
-  const [search, setSearch] = useState(params.get('search') ?? '');
-  const [action, setAction] = useState<{
+  const [searchEdit, setSearchEdit] = useState({ key: '', value: '' });
+  const search = searchEdit.key === location.key ? searchEdit.value : (params.get('search') ?? '');
+  const setSearch = (value: string) => setSearchEdit({ key: location.key, value });
+  const [selectedAction, setAction] = useState<{
     operation: Operation;
     title: string;
     record?: Row;
   } | null>(null);
-  const [detail, setDetail] = useState<Row | null>(null);
+  const [selectedDetail, setDetail] = useState<Row | null>(null);
   const [voucherJournalId, setVoucherJournalId] = useState<string | null>(null);
   const [printOwnership, setPrintOwnership] = useState<{
     kind: OwnershipCaseKind;
@@ -191,6 +196,13 @@ export default function ResourcePage({ slug }: { slug: string }) {
     : items.length;
   if (!paginated) items = items.slice((page - 1) * limit, page * limit);
   const dataItems = items;
+  const recordId = params.get('record');
+  const usesDetailPage = slug === 'customers' || slug === 'users';
+  const records = resource.report ? asRows(row(query.data).rows) : asRows(query.data);
+  const detail =
+    recordId && !usesDetailPage
+      ? (records.find((record) => record.id === recordId) ?? { id: recordId })
+      : selectedDetail;
   useEffect(() => {
     const timer = setTimeout(() => {
       if (search !== (params.get('search') ?? '')) {
@@ -204,21 +216,18 @@ export default function ResourcePage({ slug }: { slug: string }) {
     return () => clearTimeout(timer);
   }, [search, params, setParams]);
   useEffect(() => {
-    const id = params.get('record');
-    if (id) {
-      if (slug === 'customers') {
-        navigate(`/customers/${id}`, { replace: true });
-        return;
-      }
-      if (slug === 'users') {
-        navigate(`/users/${id}`, { replace: true });
-        return;
-      }
-      const records = resource.report ? asRows(row(query.data).rows) : asRows(query.data);
-      const found = records.find((r) => r.id === id);
-      setDetail(found ?? { id });
-    }
-  }, [params, query.data, resource.report, slug, navigate]);
+    if (!recordId || !usesDetailPage) return;
+    const next = new URLSearchParams(params);
+    next.delete('record');
+    navigate(
+      {
+        pathname: `/${slug}/${encodeURIComponent(recordId)}`,
+        search: next.toString(),
+        hash: location.hash,
+      },
+      { replace: true },
+    );
+  }, [recordId, usesDetailPage, slug, navigate, params, location.hash]);
   function update(key: string, value: string) {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
@@ -232,9 +241,47 @@ export default function ResourcePage({ slug }: { slug: string }) {
     (op) => !(slug === 'bookings' && op.path === resourcePath(resource)),
   );
   const statuses = get?.parameters.find((p) => p.name === 'status')?.schema.enum;
-  const related = resources.filter(
-    (r) => r.group === resource.group && r.slug !== slug && can(r.permission),
-  );
+  const related = relatedNavigation('/' + slug);
+  const group = navigationContext('/' + slug).group;
+  const contextFields: Record<string, string> = {
+    collections: 'bookingId',
+    'supplier-payments': 'vendorId',
+    'capital-transactions': 'partnerId',
+  };
+  const contextField = contextFields[slug];
+  const contextId = contextField && params.get(contextField);
+  const create =
+    contextField &&
+    createActions.find(
+      (operation) => operation.method === 'post' && operation.path === resourcePath(resource),
+    );
+  const requestedCreate = params.get('create') === '1' && create;
+  const action =
+    selectedAction ??
+    (requestedCreate
+      ? {
+          operation: requestedCreate,
+          title: actionTitle(requestedCreate, resource),
+          record: undefined,
+        }
+      : null);
+  const initial =
+    contextField && contextId && create && action?.operation === create
+      ? {
+          [contextField]: contextId,
+          ...(slug === 'supplier-payments' && params.has('purchaseId')
+            ? { purchaseId: params.get('purchaseId') }
+            : {}),
+        }
+      : undefined;
+  function closeAction() {
+    setAction(null);
+    if (requestedCreate) {
+      const next = new URLSearchParams(params);
+      next.delete('create');
+      setParams(next, { replace: true });
+    }
+  }
   const showSearch =
     queryParams.has('search') &&
     [
@@ -485,8 +532,8 @@ export default function ResourcePage({ slug }: { slug: string }) {
   return (
     <>
       <PageHeading
-        eyebrow={resource.group}
-        title={resource.label}
+        eyebrow={group?.label ?? resource.group}
+        title={slug === 'bookings' ? 'Sales' : resource.label}
         description={resource.description}
         actions={
           <>
@@ -502,15 +549,20 @@ export default function ResourcePage({ slug }: { slug: string }) {
               <Button asChild>
                 <Link to="/bookings/new">
                   <Plus size={17} />
-                  {t('New booking')}
+                  {t('Sell property')}
                 </Link>
+              </Button>
+            )}
+            {slug === 'inventory' && canVisit(buyProperty) && (
+              <Button variant="secondary" asChild>
+                <Link to={buyProperty.to}>{t('Buy property')}</Link>
               </Button>
             )}
             {slug === 'customers' && can('customers.create') && (
               <Button asChild>
-                <Link to="/members/register">
+                <Link to="/customers/register">
                   <Plus size={17} />
-                  {t('Register member')}
+                  {t('Add customer')}
                 </Link>
               </Button>
             )}
@@ -529,6 +581,7 @@ export default function ResourcePage({ slug }: { slug: string }) {
           </>
         }
       />
+      {slug === 'inventory' && <PlotCapacityNotice />}
       {slug === 'customers' && can('bookings.read') && (
         <CustomerGroups
           selected={params.get('group') ?? ''}
@@ -551,7 +604,7 @@ export default function ResourcePage({ slug }: { slug: string }) {
       {related.length > 0 && (
         <div className="module-links">
           {related.map((r) => (
-            <Link to={'/' + r.slug} key={r.slug}>
+            <Link to={r.to} key={r.to}>
               {t(r.label)}
               <ArrowUpRight size={12} />
             </Link>
@@ -807,6 +860,7 @@ export default function ResourcePage({ slug }: { slug: string }) {
       {detail &&
         (slug === 'projects' ? (
           <ProjectDetail
+            key={String(detail.id)}
             record={detail}
             onClose={() => {
               setDetail(null);
@@ -815,6 +869,7 @@ export default function ResourcePage({ slug }: { slug: string }) {
           />
         ) : (
           <RecordDetail
+            key={String(detail.id)}
             resource={resource}
             record={detail}
             onClose={() => {
@@ -842,7 +897,8 @@ export default function ResourcePage({ slug }: { slug: string }) {
         ) : (
           <OperationDialog
             {...action}
-            onClose={() => setAction(null)}
+            initial={initial}
+            onClose={closeAction}
             onSuccess={(res) => {
               if (slug === 'transfers' || slug === 'possessions') {
                 const response = row(res);

@@ -5,17 +5,7 @@ import { MoneyInput } from '../../components/MoneyInput';
 import { Money } from '../../components/Money';
 import { useState, useMemo, useId } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import {
-  Hammer,
-  Plus,
-  Trash2,
-  CheckCircle2,
-  ArrowRight,
-  ArrowLeft,
-  UserPlus,
-  Check,
-  X,
-} from 'lucide-react';
+import { CheckCircle2, ArrowRight, ArrowLeft, UserPlus, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { can } from '../../stores/auth';
 import { api, ApiError } from '../../lib/api';
@@ -24,27 +14,18 @@ import { usePreferences } from '../../stores/preferences';
 import { t, useLocale } from '../../lib/i18n';
 import { SchemaForm } from '../../components/SchemaForm';
 
-import { Button, Modal, ErrorState, Skeleton } from '../../components/ui';
+import {
+  Button,
+  SideSheet,
+  ErrorState,
+  Skeleton,
+  SheetActions,
+  ModalClose,
+} from '../../components/ui';
 import type { Row, Operation } from '../../lib/types';
 import './property-wizard.css';
 
-export type ExpenseItem = {
-  id: string;
-  name: string;
-  category: string;
-  amount: string;
-};
-
 const propertySchema = operation('post', projectRoot + '/units').body!;
-
-const EXPENSE_PRESETS = [
-  'Civil & Structural Work',
-  'Renovation & Finishing',
-  'Paint & Polish',
-  'Electrical & Plumbing',
-  'Demolition & Clearance',
-  'Woodwork & Tiling',
-];
 
 type PurchaseProps = {
   operation?: Operation;
@@ -65,7 +46,12 @@ export function PropertyPurchaseWizard(props: PurchaseProps) {
   });
   if (props.record?.id && !full.data)
     return (
-      <Modal open onOpenChange={(open) => !open && props.onClose()} title="Edit property purchase">
+      <SideSheet
+        size="wide"
+        open
+        onOpenChange={(open) => !open && props.onClose()}
+        title="Edit property purchase"
+      >
         <div className="modal-body">
           {full.isError ? (
             <ErrorState error={full.error} retry={() => void full.refetch()} />
@@ -73,7 +59,13 @@ export function PropertyPurchaseWizard(props: PurchaseProps) {
             <Skeleton />
           )}
         </div>
-      </Modal>
+      </SideSheet>
+    );
+  if (full.data && full.data.status !== 'DRAFT')
+    return (
+      <SideSheet open title="Property purchase" onOpenChange={(open) => !open && props.onClose()}>
+        <p className="modal-body">This purchase is read-only. Use Expenses to record new costs.</p>
+      </SideSheet>
     );
   return (
     <PurchaseEditor
@@ -99,7 +91,6 @@ function PurchaseEditor({
   const projectId = usePreferences((s) => s.projectId);
   const currency = usePreferences((s) => s.currency) || 'PKR';
   const isEdit = Boolean(record?.id);
-  const isPosted = record?.status === 'POSTED';
 
   // Seller and new property details first; costs and review second.
   const [step, setStep] = useState<1 | 2>(1);
@@ -143,34 +134,8 @@ function PurchaseEditor({
   const [newSellerName, setNewSellerName] = useState('');
   const [newSellerPhone, setNewSellerPhone] = useState('');
 
-  // Step 2: expenses and review.
-  const initialExpenses: ExpenseItem[] = useMemo(() => {
-    if (record && Array.isArray(record.expenseItems) && record.expenseItems.length > 0) {
-      return (record.expenseItems as Array<Partial<ExpenseItem>>).map((item, idx) => ({
-        id: item.id || `expense-${idx}`,
-        name: String(item.name || ''),
-        category: String(item.category || 'Renovation & Building'),
-        amount: String(item.amount || '0'),
-      }));
-    }
-    return [];
-  }, [record]);
-
-  const [hasRenovation, setHasRenovation] = useState(() => initialExpenses.length > 0);
-  const [expenseItems, setExpenseItems] = useState<ExpenseItem[]>(initialExpenses);
   const [notes, setNotes] = useState(() => (record?.notes ? String(record.notes) : ''));
-
-  // Calculate base other costs (excluding renovation expenses)
-  const initialBaseOtherCosts = useMemo(() => {
-    if (!record) return '0';
-    const totalOther = exactMoney(record.otherCosts);
-    const initialExpSum = initialExpenses.reduce(
-      (acc, i) => acc.plus(exactMoney(i.amount)),
-      exactMoney(0),
-    );
-    return totalOther.minus(initialExpSum).toFixed(2);
-  }, [record, initialExpenses]);
-  const [baseOtherCosts, setBaseOtherCosts] = useState(initialBaseOtherCosts);
+  const legacyCost = exactMoney(record?.otherCosts);
 
   // Fetch Vendors
   const vendorsQuery = useQuery({
@@ -196,56 +161,26 @@ function PurchaseEditor({
     },
     onSuccess: (created) => {
       toast.success(t('Seller registered successfully'));
-      vendorsQuery.refetch();
+      void vendorsQuery.refetch();
       if (created?.id) setSellerChoice(String(created.id));
       setNewSellerName('');
       setNewSellerPhone('');
       setShowQuickAddSeller(false);
     },
     onError: (err: unknown) => {
-      const msg = err instanceof ApiError ? err.message : t('Failed to create seller');
-      toast.error(msg);
+      toast.error(err instanceof ApiError ? err.message : t('Failed to create seller'));
     },
   });
-
-  // Expense item handlers
-  function addExpenseItem(presetName?: string) {
-    const newItem: ExpenseItem = {
-      id: crypto.randomUUID(),
-      name: presetName ?? '',
-      category: 'Renovation & Building',
-      amount: '',
-    };
-    setExpenseItems((prev) => [...prev, newItem]);
-  }
-
-  const savedExpenseIds = new Set(initialExpenses.map((item) => item.id));
-  function updateExpenseItem(id: string, field: 'name' | 'amount', value: string) {
-    if (savedExpenseIds.has(id)) return;
-    setExpenseItems((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, [field]: value } : item)),
-    );
-  }
-
-  function removeExpenseItem(id: string) {
-    if (savedExpenseIds.has(id)) return;
-    setExpenseItems((prev) => prev.filter((item) => item.id !== id));
-  }
 
   const numPrice = exactMoney(price);
   const numBrokerage = exactMoney(brokerage);
   const numTaxes = exactMoney(taxes);
   const numLegal = exactMoney(legalFees);
-  const numBaseOther = exactMoney(baseOtherCosts);
-  const numRenovationSum = hasRenovation
-    ? expenseItems.reduce((acc, item) => acc.plus(exactMoney(item.amount)), exactMoney(0))
-    : exactMoney(0);
   const totalAcquisitionCost = numPrice
     .plus(numBrokerage)
     .plus(numTaxes)
     .plus(numLegal)
-    .plus(numBaseOther)
-    .plus(numRenovationSum);
+    .plus(legacyCost);
   const currentDraft = JSON.stringify({
     newProperty,
     title,
@@ -257,10 +192,7 @@ function PurchaseEditor({
     brokerage,
     taxes,
     legalFees,
-    baseOtherCosts,
     notes,
-    expenseItems,
-    hasRenovation,
     newSellerName,
     newSellerPhone,
   });
@@ -268,11 +200,9 @@ function PurchaseEditor({
   const dirty = currentDraft !== initialDraft;
   useUnsavedChanges(dirty);
 
-  // Validation
   const isStep1Valid = Boolean(
     vendorId && !showQuickAddSeller && (isEdit || (newProperty && propertyConfirmed)),
   );
-
   const isStep2Valid = Boolean(
     title.trim().length >= 2 &&
     location.trim().length >= 2 &&
@@ -283,16 +213,11 @@ function PurchaseEditor({
     numPrice.gt(0) &&
     numBrokerage.gte(0) &&
     numTaxes.gte(0) &&
-    numLegal.gte(0) &&
-    numBaseOther.gte(0),
+    numLegal.gte(0),
   );
-  const isStep3Valid =
-    !hasRenovation ||
-    expenseItems.every((item) => item.name.trim() && exactMoney(item.amount).gt(0));
 
-  // Submit Draft Acquisition
   const submitMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: () => {
       const payload = {
         unitId: isEdit ? initialUnitId || null : null,
         ...(!isEdit && newProperty ? { unit: newProperty } : {}),
@@ -305,93 +230,37 @@ function PurchaseEditor({
         brokerage: moneyPayload(numBrokerage),
         taxes: moneyPayload(numTaxes),
         legalFees: moneyPayload(numLegal),
-        otherCosts: moneyPayload(numBaseOther),
-        expenseItems: hasRenovation
-          ? expenseItems
-              .filter((i) => i.name.trim() && exactMoney(i.amount).gt(0))
-              .map((i) => ({
-                id: i.id,
-                name: i.name.trim(),
-                category: i.category,
-                amount: moneyPayload(i.amount),
-              }))
-          : [],
         fileReference: fileReference.trim(),
         notes: notes.trim(),
       };
-
-      if (isPosted && record?.id) {
-        return api(`/projects/${projectId}/property-purchases/${record.id}/expenses`, {
-          method: 'PATCH',
-          body: {
-            taxes: payload.taxes,
-            legalFees: payload.legalFees,
-            brokerage: payload.brokerage,
-            otherCosts: payload.otherCosts,
-            expenseItems: payload.expenseItems,
-            notes: payload.notes,
-            expectedUpdatedAt: String(record.updatedAt),
-          },
-        });
-      }
-      if (isEdit && record?.id) {
-        return api(`/projects/${projectId}/property-purchases/${record.id}`, {
-          method: 'PATCH',
-          body: payload,
-        });
-      }
-
-      return api(`/projects/${projectId}/property-purchases`, {
-        method: 'POST',
-        body: payload,
-      });
+      const path = '/projects/' + projectId + '/property-purchases';
+      return isEdit && record?.id
+        ? api(path + '/' + record.id, { method: 'PATCH', body: payload })
+        : api(path, { method: 'POST', body: payload });
     },
     onSuccess: () => {
-      toast.success(
-        isPosted
-          ? t('Property expenses updated')
-          : isEdit
-            ? t('Property acquisition draft updated successfully')
-            : t('Property acquisition draft saved successfully'),
-      );
+      toast.success(t(isEdit ? 'Purchase draft updated' : 'Purchase draft saved'));
       onSuccess?.();
       onClose();
     },
-    onError: (err: unknown) => {
-      const msg = err instanceof ApiError ? err.message : t('Failed to save property purchase');
-      toast.error(msg);
+    onError: (error: unknown) => {
+      toast.error(
+        error instanceof ApiError ? error.message : t('Failed to save property purchase'),
+      );
     },
   });
 
   return (
-    <Modal
-      open
-      onOpenChange={(open) => !open && onClose()}
-      beforeClose={async () => !submitMutation.isPending && (!dirty || (await confirmDiscard()))}
-      title={
-        isPosted
-          ? t('Edit property purchase')
-          : isEdit
-            ? t('Edit Property Purchase Draft')
-            : t('New Property Purchase')
-      }
-      description={
-        isPosted
-          ? t(
-              'Update expenses until the property reaches Sold & closed. Posted changes create an accounting adjustment.',
-            )
-          : isEdit
-            ? t('Review and update property details, prices, dealer fees & renovation expenses')
-            : t('Select the seller and add a new property, then review costs and expenses.')
-      }
-      wide
-    >
-      <div className="pw-wizard">
-        <div className="pw-stepper" aria-label={t('Property acquisition steps')}>
+    <SideSheet
+      size="wide"
+      scrollKey={step}
+      progress={
+        <div className="pw-stepper" aria-label={t('Property purchase steps')}>
           <button
             type="button"
             className="pw-step-item"
             aria-current={step === 1 ? 'step' : undefined}
+            disabled={submitMutation.isPending}
             onClick={() => setStep(1)}
           >
             <div className={`pw-step-badge ${step === 1 ? 'active' : 'completed'}`}>
@@ -407,29 +276,30 @@ function PurchaseEditor({
             type="button"
             className="pw-step-item"
             aria-current={step === 2 ? 'step' : undefined}
-            disabled={!isStep1Valid || !isStep2Valid}
+            disabled={submitMutation.isPending || !isStep1Valid || !isStep2Valid}
             onClick={() => setStep(2)}
           >
             <div className={`pw-step-badge ${step === 2 ? 'active' : 'pending'}`}>2</div>
             <div>
-              <div className="pw-step-text-title">{t('2. Expenses & finish')}</div>
-              <div className="pw-step-text-sub">{t('Costs, renovation & review')}</div>
+              <div className="pw-step-text-title">{t('2. Review purchase')}</div>
+              <div className="pw-step-text-sub">{t('Investment and notes')}</div>
             </div>
           </button>
         </div>
-
+      }
+      open
+      onOpenChange={(open) => !open && onClose()}
+      busy={submitMutation.isPending}
+      beforeClose={async () => !submitMutation.isPending && (!dirty || (await confirmDiscard()))}
+      title={t(isEdit ? 'Edit Property Purchase Draft' : 'New Property Purchase')}
+      description={t('Record the seller, property and purchase agreement.')}
+    >
+      <div className="pw-wizard">
         {/* ====================================================================
             STEP 1: SELLER, NEW PROPERTY AND AGREEMENT
             ==================================================================== */}
         {step === 1 && (
           <div className="pw-step-body">
-            {isPosted && (
-              <p className="muted">
-                {t(
-                  'Posted property and seller details are locked. Review them here, then continue to edit costs.',
-                )}
-              </p>
-            )}
             {/* Seller Selection with Smooth In-line Quick Add */}
             <div className="pw-form-group">
               <div
@@ -439,7 +309,7 @@ function PurchaseEditor({
                   <span>{t('Seller / Landowner')}</span>
                   <span className="pw-req">*</span>
                 </label>
-                {!isPosted && !showQuickAddSeller && (
+                {!showQuickAddSeller && (
                   <button
                     type="button"
                     onClick={() => setShowQuickAddSeller(true)}
@@ -531,7 +401,7 @@ function PurchaseEditor({
                   className="pw-select"
                   aria-label={t('Seller / Landowner')}
                   value={vendorId}
-                  disabled={isPosted}
+
                   onChange={(e) => setSellerChoice(e.target.value)}
                 >
                   <option value="">{t('-- Choose Seller / Landowner --')}</option>
@@ -565,7 +435,7 @@ function PurchaseEditor({
               <div className="pw-property-form">
                 <p className="muted">
                   {t(
-                    'The property price is an initial value. Set the asking price when you finalize and list it for sale.',
+                    'Enter the agreed purchase price. Set the demand price when you list the property for sale.',
                   )}
                 </p>
                 <SchemaForm
@@ -600,7 +470,7 @@ function PurchaseEditor({
                   placeholder={t('e.g. Plot 42, Block B or 10-Kanal Commercial Land')}
                   aria-label={t('Property Title / Description')}
                   value={title}
-                  disabled={isPosted}
+
                   onChange={(e) => setTitle(e.target.value)}
                 />
               </div>
@@ -615,7 +485,7 @@ function PurchaseEditor({
                   placeholder={t('e.g. Main Boulevard, Sector C or GT Road Khasra 412')}
                   aria-label={t('Location / Site Details')}
                   value={location}
-                  disabled={isPosted}
+
                   onChange={(e) => setLocation(e.target.value)}
                 />
               </div>
@@ -633,7 +503,7 @@ function PurchaseEditor({
                   placeholder={t('e.g. AGR-2026-LND-01 or FILE-889')}
                   aria-label={t('Agreement / File Reference')}
                   value={fileReference}
-                  disabled={isPosted}
+
                   onChange={(e) => setFileReference(e.target.value)}
                 />
                 <span style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
@@ -643,15 +513,15 @@ function PurchaseEditor({
 
               <div className="pw-form-group">
                 <label className="pw-label">
-                  <span>{t('Acquisition Date')}</span>
+                  <span>{t('Purchase Date')}</span>
                   <span className="pw-req">*</span>
                 </label>
                 <input
                   type="date"
                   className="pw-input"
-                  aria-label={t('Acquisition Date')}
+                  aria-label={t('Purchase Date')}
                   value={purchaseDate}
-                  disabled={isPosted}
+
                   onChange={(e) => setPurchaseDate(e.target.value)}
                 />
               </div>
@@ -659,7 +529,7 @@ function PurchaseEditor({
             {/* Purchase Price Hero Input */}
             <div className="pw-form-group">
               <label className="pw-label" htmlFor="purchase-price">
-                <span>{t('Agreed Purchase Price')}</span>
+                <span>{t('Purchase price')}</span>
                 <span className="pw-req">*</span>
               </label>
               <div className="pw-hero-input-wrap">
@@ -671,18 +541,18 @@ function PurchaseEditor({
                   placeholder="0.00"
                   id="purchase-price"
                   value={price}
-                  disabled={isPosted}
+
                   onValueChange={setPrice}
                 />
               </div>
               <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-                {t('Agreed price owed to seller, recorded as a liability in SYS-SELLER-PAYABLES')}
+                {t('Amount owed to the seller when you post the purchase.')}
               </span>
             </div>
 
             <div className="pw-form-group">
               <label className="pw-label" htmlFor="purchase-brokerage">
-                {t('Acquisition brokerage')} ({currency})
+                {t('Dealer commission')} ({currency})
               </label>
               <MoneyInput
                 id="purchase-brokerage"
@@ -692,9 +562,7 @@ function PurchaseEditor({
                 onValueChange={setBrokerage}
               />
               <small>
-                {t(
-                  'Include any direct brokerage cost in the acquisition. Record payee details in the agreement notes.',
-                )}
+                {t('Enter the dealer commission for this purchase and note the dealer’s name.')}
               </small>
             </div>
 
@@ -740,208 +608,19 @@ function PurchaseEditor({
         )}
 
         {/* ====================================================================
-            STEP 2: EXPENSES & FINALIZE
+            STEP 2: REVIEW PURCHASE
             ==================================================================== */}
         {step === 2 && (
           <div className="pw-step-body">
-            <div className="pw-form-group">
-              <label className="pw-label" htmlFor="purchase-other-costs">
-                {t('Other direct acquisition costs')} ({currency})
-              </label>
-              <MoneyInput
-                id="purchase-other-costs"
-                disabled={isEdit && exactMoney(initialBaseOtherCosts).gt(0)}
-                className="pw-input"
-                value={baseOtherCosts}
-                onValueChange={setBaseOtherCosts}
-              />
-            </div>
-            {/* The Choice Banner */}
-            <div className="pw-choice-grid">
-              <div
-                className={`pw-choice-card ${!hasRenovation ? 'selected' : ''}`}
-                onClick={() => !initialExpenses.length && setHasRenovation(false)}
-              >
-                <div className="pw-choice-header">
-                  <div className="pw-choice-icon">
-                    <CheckCircle2 size={20} />
-                  </div>
-                  {!hasRenovation && (
-                    <span style={{ color: 'var(--success, #10b981)' }}>
-                      <CheckCircle2 size={18} />
-                    </span>
-                  )}
-                </div>
-                <div className="pw-choice-title">{t('Make This Done (No Extra Expenses)')}</div>
-                <div className="pw-choice-desc">
-                  {t(
-                    'Acquisition finalized as-is without adding extra renovation, construction or building costs.',
-                  )}
-                </div>
-              </div>
-
-              <div
-                className={`pw-choice-card ${hasRenovation ? 'selected' : ''}`}
-                onClick={() => {
-                  setHasRenovation(true);
-                  if (expenseItems.length === 0) addExpenseItem('Civil & Structural Work');
-                }}
-              >
-                <div className="pw-choice-header">
-                  <div className="pw-choice-icon">
-                    <Hammer size={20} />
-                  </div>
-                  {hasRenovation && (
-                    <span style={{ color: 'var(--primary, #355e85)' }}>
-                      <CheckCircle2 size={18} />
-                    </span>
-                  )}
-                </div>
-                <div className="pw-choice-title">{t('Add Renovation & Building Expenses')}</div>
-                <div className="pw-choice-desc">
-                  {t(
-                    'Add variable line items for civil work, building construction, paint, plumbing & materials.',
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <p className="muted">
-              {t('Saved expenses cannot be edited or deleted. You can add new expenses.')}
-            </p>
-            {/* Dynamic Renovation Line Items */}
-            {hasRenovation && (
-              <div
-                style={{
-                  border: '1.5px solid var(--border)',
-                  borderRadius: 12,
-                  padding: 18,
-                  background: 'var(--subtle, #f8fafc)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 14,
-                }}
-              >
-                <div
-                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-                >
-                  <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--text)' }}>
-                    {t('Renovation & Building Line Items')} ({expenseItems.length})
-                  </div>
-                  <Button size="small" variant="secondary" onClick={() => addExpenseItem()}>
-                    <Plus size={13} style={{ marginRight: 4 }} />
-                    {t('Add Expense Item')}
-                  </Button>
-                </div>
-
-                {/* Quick Presets Chips */}
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  <span
-                    style={{
-                      fontSize: 11,
-                      color: 'var(--muted)',
-                      alignSelf: 'center',
-                      marginRight: 4,
-                    }}
-                  >
-                    {t('Quick Presets')}:
-                  </span>
-                  {EXPENSE_PRESETS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      className="pw-preset-chip"
-                      onClick={() => addExpenseItem(preset)}
-                    >
-                      + {preset}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Rows List */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
-                  {expenseItems.map((item, idx) => (
-                    <div key={item.id} className="pw-expense-row">
-                      <span
-                        style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', width: 22 }}
-                      >
-                        {idx + 1}.
-                      </span>
-                      <input
-                        className="pw-input"
-                        placeholder={t(
-                          'Expense description / category (e.g. Paint, Plumbing, Structure)',
-                        )}
-                        disabled={savedExpenseIds.has(item.id)}
-                        value={item.name}
-                        onChange={(e) => updateExpenseItem(item.id, 'name', e.target.value)}
-                        style={{ flex: 2, padding: '7px 10px' }}
-                      />
-                      <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)' }}>
-                          {currency}
-                        </span>
-                        <MoneyInput
-                          min="0"
-                          step="any"
-                          className="pw-input"
-                          placeholder="0.00"
-                          aria-label={t('Amount')}
-                          disabled={savedExpenseIds.has(item.id)}
-                          value={item.amount}
-                          style={{ width: '100%', padding: '7px 10px', fontWeight: 700 }}
-                          onValueChange={(value) => updateExpenseItem(item.id, 'amount', value)}
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        disabled={savedExpenseIds.has(item.id)}
-                        onClick={() => removeExpenseItem(item.id)}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: 'var(--danger, #ef4444)',
-                          cursor: 'pointer',
-                          padding: 6,
-                          borderRadius: 6,
-                        }}
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    paddingTop: 10,
-                    borderTop: '1px solid var(--border)',
-                    fontSize: 13,
-                  }}
-                >
-                  <span style={{ fontWeight: 600, color: 'var(--muted)' }}>
-                    {t('Renovation & Building Subtotal')}:
-                  </span>
-                  <span style={{ fontWeight: 800, fontSize: 15, color: 'var(--primary, #355e85)' }}>
-                    <Money value={numRenovationSum.toFixed(2)} />
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {!isStep3Valid && (
-              <p role="alert" className="field-error">
-                {t('Enter a description and an amount above zero for each expense item.')}
+            {legacyCost.gt(0) && (
+              <p className="muted">
+                {t('Historical direct costs')}: <Money value={legacyCost} />
               </p>
             )}
-
             {/* Notes */}
             <div className="pw-form-group">
               <label className="pw-label">
-                <span>{t('Acquisition Notes / Terms')}</span>
+                <span>{t('Purchase Notes')}</span>
               </label>
               <textarea
                 className="pw-input"
@@ -957,9 +636,9 @@ function PurchaseEditor({
             {/* Grand Total Hero Banner */}
             <div className="pw-grand-total">
               <div>
-                <div className="pw-grand-label">{t('Total Capitalized Property Cost')}</div>
+                <div className="pw-grand-label">{t('Total Property Investment')}</div>
                 <div className="pw-grand-sub">
-                  {t('Base Price + Dealer Fee + Taxes & Legal + Renovation Expenses')}
+                  {t('Purchase price + taxes, fees, commission and other property costs')}
                 </div>
               </div>
               <div className="pw-grand-amount">
@@ -970,61 +649,59 @@ function PurchaseEditor({
         )}
 
         {/* Wizard Footer Controls */}
-        <div className="pw-footer">
-          <div>
-            {step > 1 ? (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setStep(1);
-                }}
-              >
-                <ArrowLeft size={15} style={{ marginRight: 6 }} />
-                {t('Back')}
-              </Button>
-            ) : (
-              <Button
-                variant="ghost"
-                onClick={() => void confirmDiscard().then((discard) => discard && onClose())}
-              >
-                {t('Cancel')}
-              </Button>
-            )}
-          </div>
+        <SheetActions>
+          <div className="pw-footer">
+            <div>
+              {step > 1 ? (
+                <Button
+                  variant="secondary"
+                  disabled={submitMutation.isPending}
+                  onClick={() => {
+                    setStep(1);
+                  }}
+                >
+                  <ArrowLeft size={15} style={{ marginRight: 6 }} />
+                  {t('Back')}
+                </Button>
+              ) : (
+                <ModalClose asChild>
+                  <Button type="button" variant="secondary">
+                    {t('Cancel')}
+                  </Button>
+                </ModalClose>
+              )}
+            </div>
 
-          <div>
-            {step === 1 ? (
-              <Button
-                variant="primary"
-                disabled={!isStep1Valid || !isStep2Valid}
-                onClick={() => setStep(2)}
-              >
-                {t('Continue to Next Step')}
-                <ArrowRight size={14} style={{ marginLeft: 6 }} />
-              </Button>
-            ) : (
-              <Button
-                variant="primary"
-                disabled={
-                  submitMutation.isPending || !isStep1Valid || !isStep2Valid || !isStep3Valid
-                }
-                onClick={() => submitMutation.mutate()}
-              >
-                <CheckCircle2 size={16} style={{ marginRight: 6 }} />
-                {submitMutation.isPending
-                  ? isEdit
-                    ? t('Updating...')
-                    : t('Saving...')
-                  : isPosted
-                    ? t('Save expenses')
+            <div>
+              {step === 1 ? (
+                <Button
+                  variant="primary"
+                  disabled={!isStep1Valid || !isStep2Valid}
+                  onClick={() => setStep(2)}
+                >
+                  {t('Continue to Next Step')}
+                  <ArrowRight size={14} style={{ marginLeft: 6 }} />
+                </Button>
+              ) : (
+                <Button
+                  variant="primary"
+                  disabled={submitMutation.isPending || !isStep1Valid || !isStep2Valid}
+                  onClick={() => submitMutation.mutate()}
+                >
+                  <CheckCircle2 size={16} style={{ marginRight: 6 }} />
+                  {submitMutation.isPending
+                    ? isEdit
+                      ? t('Updating...')
+                      : t('Saving...')
                     : isEdit
-                      ? t('Update Draft Acquisition')
-                      : t('Save Draft Acquisition')}
-              </Button>
-            )}
+                      ? t('Save Changes')
+                      : t('Save Purchase Draft')}
+                </Button>
+              )}
+            </div>
           </div>
-        </div>
+        </SheetActions>
       </div>
-    </Modal>
+    </SideSheet>
   );
 }

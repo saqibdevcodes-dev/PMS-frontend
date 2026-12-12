@@ -1,5 +1,6 @@
+import { areaUnits, formatLandArea, landPreview, marlaStandards } from '../lib/land-area';
 import { t, useLocale, localeCode } from '../lib/i18n';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { Fragment, createContext, useContext, useEffect, useId, useState } from 'react';
 import {
   Controller,
   FormProvider,
@@ -16,7 +17,7 @@ import { MoneyInput } from './MoneyInput';
 import { PurchaseCostSummary } from './PurchaseCostSummary';
 import { PatternFormat } from 'react-number-format';
 import type { JsonSchema, Row } from '../lib/types';
-import { Button, ErrorState } from './ui';
+import { Button, ErrorState, ModalClose, SheetActions } from './ui';
 import { RelationSelect, relationPaths } from './RelationSelect';
 import { Select } from './Select';
 import { useUnsavedChanges } from '../hooks/use-unsaved';
@@ -71,6 +72,8 @@ export function SchemaField({
       : guidanceFor(fieldKey, guidance.path);
   const fieldLabel = t(
     label ??
+      (name.startsWith('nonPlotAreas.') && fieldKey === 'name' ? 'Wastage reason' : undefined) ??
+      (name.startsWith('nonPlotAreas.') && fieldKey === 'area' ? 'Wastage area' : undefined) ??
       (fieldKey === 'price' && guidance.path.includes('/property-purchases')
         ? 'Purchase price'
         : undefined) ??
@@ -96,6 +99,10 @@ export function SchemaField({
       humanize(fieldKey),
   );
   const placeholder = hint ? t(hint[0]) : t('Enter {field}', { field: fieldLabel });
+  const help =
+    propertyForm && propertyLocationFields.has(fieldKey)
+      ? undefined
+      : (hint?.[1] ?? schema.description);
   const method = form.watch('method');
   const propertyType = form.watch('type');
   const clearanceStatus = form.watch('verification.clearanceStatus');
@@ -181,14 +188,10 @@ export function SchemaField({
       </div>
     );
   }
-  if (fieldKey === 'plannedPlotArea' && guidance.path.startsWith('/projects')) {
-    const areaUnitName = parts.slice(0, -1).concat('plotAreaUnit').join('.');
+  if (fieldKey === 'purchasedArea' && guidance.path.startsWith('/projects')) {
     return (
       <div className="form-field">
-        <label htmlFor={id}>
-          {fieldLabel}
-          {required && <span className="required"> *</span>}
-        </label>
+        <label htmlFor={id}>{fieldLabel}</label>
         <div className="area-input">
           <Controller
             name={name}
@@ -199,33 +202,81 @@ export function SchemaField({
                 id={id}
                 value={String(field.value ?? '')}
                 inputMode="decimal"
-                placeholder={t('e.g. 500')}
                 aria-invalid={!!error}
                 disabled={disabled}
+                placeholder={t('e.g. 100')}
               />
             )}
           />
           <Controller
-            name={areaUnitName}
+            name="plotAreaUnit"
             control={form.control}
             render={({ field }) => (
               <Select
                 value={String(field.value ?? '')}
-                onChange={field.onChange}
+                options={areaUnits}
                 aria-label={t('Area unit')}
                 disabled={disabled}
-                placeholder={t('Area unit')}
-                options={['marla', 'kanal', 'sq ft', 'sq yd', 'sq m', 'acre', 'hectare'].map(
-                  (value) => ({ value, label: humanize(value) }),
-                )}
+                onChange={(unit) => {
+                  const previous = String(field.value ?? '');
+                  const entries = form.getValues('nonPlotAreas');
+                  if (previous && Array.isArray(entries) && entries.length) {
+                    form.setValue(
+                      'nonPlotAreas',
+                      entries.map((entry) => ({ ...entry, unit: entry.unit ?? previous })),
+                      { shouldDirty: true },
+                    );
+                  }
+                  field.onChange(unit);
+                }}
               />
             )}
           />
         </div>
         {hint && <small>{t(hint[1])}</small>}
-        {(error || messageAt(form.formState.errors, areaUnitName)) && (
+        {(error || messageAt(form.formState.errors, 'plotAreaUnit')) && (
           <p className="field-error" role="alert">
-            {error ?? messageAt(form.formState.errors, areaUnitName)}
+            {error ?? messageAt(form.formState.errors, 'plotAreaUnit')}
+          </p>
+        )}
+      </div>
+    );
+  }
+  if (fieldKey === 'marlaSquareFeet' || (fieldKey === 'unit' && name.startsWith('nonPlotAreas.'))) {
+    const isStandard = fieldKey === 'marlaSquareFeet';
+    return (
+      <div className="form-field">
+        <label htmlFor={id}>{t(isStandard ? 'Square feet per marla' : 'Wastage unit')}</label>
+        <Controller
+          name={name}
+          control={form.control}
+          render={({ field }) => (
+            <Select
+              id={id}
+              value={String(
+                field.value ?? (isStandard ? '' : (form.getValues('plotAreaUnit') ?? '')),
+              )}
+              options={
+                isStandard
+                  ? [
+                      { value: '', label: t('Not set') },
+                      ...marlaStandards.map((value) => ({ value, label: value })),
+                    ]
+                  : areaUnits
+              }
+              disabled={disabled}
+              onChange={field.onChange}
+            />
+          )}
+        />
+        {isStandard && (
+          <small>
+            {t('Set this for conversions between Marla or Kanal and square feet or other units.')}
+          </small>
+        )}
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
           </p>
         )}
       </div>
@@ -364,7 +415,10 @@ export function SchemaField({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    aria-label={t('Remove {0} {1}', { '0': humanize(fieldKey), '1': index + 1 })}
+                    aria-label={t('Remove {0} {1}', {
+                      '0': fieldKey === 'nonPlotAreas' ? 'wastage' : humanize(fieldKey),
+                      '1': index + 1,
+                    })}
                     onClick={() => field.onChange(items.filter((_, i) => i !== index))}
                     disabled={disabled}
                   >
@@ -376,11 +430,23 @@ export function SchemaField({
                 type="button"
                 variant="secondary"
                 size="small"
-                onClick={() => field.onChange([...items, defaults(schema.items ?? {})])}
+                onClick={() =>
+                  field.onChange([
+                    ...items,
+                    fieldKey === 'nonPlotAreas'
+                      ? {
+                          ...(defaults(schema.items ?? {}) as Row),
+                          unit: form.getValues('plotAreaUnit'),
+                        }
+                      : defaults(schema.items ?? {}),
+                  ])
+                }
                 disabled={disabled || items.length >= (schema.maxItems ?? 100)}
               >
                 <Plus size={14} />
-                {t('Add')} {humanize(fieldKey)}
+                {fieldKey === 'nonPlotAreas'
+                  ? t('Add wastage')
+                  : t('Add') + ' ' + humanize(fieldKey)}
               </Button>
               {error && <p className="field-error">{error}</p>}
             </fieldset>
@@ -615,7 +681,7 @@ export function SchemaField({
               id={id}
               type={inputType}
               placeholder={placeholder}
-              aria-describedby={hint ? id + '-help' : undefined}
+              aria-describedby={help ? id + '-help' : undefined}
               step={type === 'integer' ? 1 : 'any'}
               inputMode={
                 /amount|price|percent|charges|debit|credit|size|deduction/i.test(fieldKey)
@@ -629,9 +695,7 @@ export function SchemaField({
           );
         }}
       />
-      {(hint?.[1] || schema.description) && (
-        <small id={id + '-help'}>{t(hint?.[1] ?? schema.description ?? '')}</small>
-      )}
+      {help && <small id={id + '-help'}>{t(help)}</small>}
       {schema.format === 'date-time' && (
         <small>{t('Enter time in this device’s local timezone.')}</small>
       )}
@@ -643,6 +707,14 @@ export function SchemaField({
     </div>
   );
 }
+export const propertyAttachmentFields = new Set([
+  'features',
+  'featureImages',
+  'photoId',
+  'photoIds',
+]);
+const propertyLocationFields = new Set(['phase', 'block', 'tower', 'sector', 'floor']);
+
 export function SchemaForm({
   schema,
   initial,
@@ -655,6 +727,9 @@ export function SchemaForm({
   footerNote = 'Changes are saved after server confirmation.',
   locked = false,
   operationPath = '',
+  propertyStep,
+  onPropertyStep,
+  dismissible,
 }: {
   schema: JsonSchema;
   operationPath?: string;
@@ -667,8 +742,13 @@ export function SchemaForm({
   label?: string;
   footerNote?: string;
   locked?: boolean;
+  propertyStep?: 'details' | 'attachments';
+  onPropertyStep?: (step: 'details' | 'attachments') => void;
+  dismissible?: boolean;
 }) {
   useLocale();
+  const formId = useId();
+  const FormActions = dismissible ? SheetActions : Fragment;
   const [uploads, setUploads] = useState<Record<string, boolean>>({});
   const customerCreate = operationPath.endsWith('/customers') && !!schema.properties?.identity;
   const customerForm =
@@ -682,38 +762,45 @@ export function SchemaForm({
         ),
       }
     : schema;
-  const formSchema: JsonSchema =
-    operationPath === '/projects'
-      ? {
-          ...baseSchema,
-          required: [
-            ...new Set([
-              ...(baseSchema.required ?? []),
-              'plannedPlotCount',
-              'plannedPlotArea',
-              'plotAreaUnit',
-            ]),
-          ],
-        }
-      : baseSchema;
+  const formSchema = baseSchema;
+  const projectLandForm =
+    !!formSchema.properties?.purchasedArea &&
+    /^\/projects(?:\/\{projectId\})?$/.test(operationPath);
   const uploading = Object.values(uploads).some(Boolean);
   const [attemptError, setAttemptError] = useState<unknown>();
   const resolver = zodResolver(
-    z.preprocess((value) => {
-      if (operationPath === '/projects/{projectId}' && value && typeof value === 'object')
-        value = Object.fromEntries(
-          Object.entries(value).map(([key, entry]) => [
-            key,
-            typeof entry === 'string' ? entry.trim() : entry,
-          ]),
-        );
-      const normalized = normalize(formSchema, value) as Row;
-      if (operationPath === '/projects/{projectId}' && value && typeof value === 'object') {
-        for (const key of ['address', 'phone', 'email'])
-          if (formSchema.properties?.[key] && (value as Row)[key] === '') normalized[key] = '';
-      }
-      return normalized;
-    }, validator(formSchema)) as z.ZodType<Row, Row>,
+    z.preprocess(
+      (value) => {
+        if (operationPath === '/projects/{projectId}' && value && typeof value === 'object')
+          value = Object.fromEntries(
+            Object.entries(value).map(([key, entry]) => [
+              key,
+              typeof entry === 'string' ? entry.trim() : entry,
+            ]),
+          );
+        const normalized = normalize(formSchema, value) as Row;
+        if (operationPath === '/projects/{projectId}' && value && typeof value === 'object') {
+          for (const key of ['address', 'phone', 'email'])
+            if (formSchema.properties?.[key] && (value as Row)[key] === '') normalized[key] = '';
+        }
+        return normalized;
+      },
+      validator(formSchema).superRefine((value, ctx) => {
+        if (!projectLandForm) return;
+        const land = value as Row;
+        const preview = landPreview(land);
+        if (preview.error)
+          ctx.addIssue({ code: 'custom', path: [preview.field], message: t(preview.error) });
+        if (land.plannedPlotCount != null || land.plannedPlotArea != null) {
+          if (land.plannedPlotCount == null || land.plannedPlotArea == null || !land.plotAreaUnit)
+            ctx.addIssue({
+              code: 'custom',
+              path: ['plannedPlotArea'],
+              message: t('Enter planned plot count, planned area and area unit together.'),
+            });
+        }
+      }),
+    ) as z.ZodType<Row, Row>,
   );
   const form = useForm<Row>({
     resolver,
@@ -746,6 +833,33 @@ export function SchemaForm({
       if (detail.path.length) form.setError(detail.path.join('.'), { message: detail.message });
   }, [error, form]);
   useUnsavedChanges(form.formState.isDirty || uploading);
+  const fields = Object.entries(formSchema.properties ?? {}).filter(
+    ([key]) => !customerCreate || !['password', 'confirmPassword'].includes(key),
+  );
+  const renderFields = (entries: typeof fields) =>
+    entries.map(([key, field]) => (
+      <SchemaField
+        key={key}
+        name={key}
+        schema={field}
+        required={
+          formSchema.required?.includes(key) &&
+          !(
+            operationPath === '/projects/{projectId}' && ['address', 'phone', 'email'].includes(key)
+          )
+        }
+        entityId={entityId}
+        disabled={busy || locked || uploading}
+      />
+    ));
+  function validatePropertyType(values: Row) {
+    if (/\/units(?:\/|$)/.test(operationPath) && values.type === 'OTHER' && !values.typeDetails) {
+      form.setError('typeDetails', { message: t('Describe the property type.') });
+      form.setFocus('typeDetails');
+      return false;
+    }
+    return true;
+  }
   return (
     <Guidance.Provider
       value={{
@@ -755,130 +869,235 @@ export function SchemaForm({
     >
       <FormProvider {...form}>
         <form
-          onSubmit={form.handleSubmit((v) => {
-            setAttemptError(undefined);
-            if (uploading) return;
-            if (formSchema.properties?.verification) {
-              const issues = verificationErrors(
-                v.verification,
-                Object.keys(formSchema.properties.verification.properties ?? {}),
-              );
-              if (issues.length) {
-                for (const [key, message] of issues)
-                  form.setError('verification.' + key, { message });
-                form.setFocus('verification.' + issues[0]![0]);
-                return;
-              }
-            }
-            if (
-              customerCreate &&
-              (v.identityType ?? 'CNIC') === 'CNIC' &&
-              !/^\d{13}$/.test(String(v.identity ?? '').replace(/[ -]/g, ''))
-            ) {
-              form.setError('identity', { message: t('Enter all 13 digits of the CNIC.') });
-              return;
-            }
-            if (customerCreate && !isValidPhone(v.phone)) {
-              form.setError('phone', {
-                message: t('Enter a valid mobile phone number, for example 0300-1234567.'),
-              });
-              return;
-            }
-            if (customerCreate && v.secondaryPhone && !isValidPhone(v.secondaryPhone)) {
-              form.setError('secondaryPhone', {
-                message: t('Enter a valid secondary phone number, for example 0300-7654321.'),
-              });
-              return;
-            }
-            if (customerForm && v.portalAccessEnabled !== false && !String(v.email ?? '').trim()) {
-              form.setError('email', {
-                message: t('Email is required when customer portal access is enabled.'),
-              });
-              form.setFocus('email');
-              return;
-            }
-            if (/\/units(?:\/|$)/.test(operationPath) && v.type === 'OTHER' && !v.typeDetails) {
-              form.setError('typeDetails', { message: t('Describe the property type.') });
-              return;
-            }
-            if (v.method === 'OTHER' && !v.methodDetails) {
-              form.setError('methodDetails', { message: t('Describe how this payment was made.') });
-              return;
-            }
-            if (
-              operationPath.endsWith('/payments') &&
-              !['CASH', 'CHEQUE'].includes(String(v.method)) &&
-              !v.proofImageId
-            ) {
-              form.setError('proofImageId', {
-                message: t('Upload a payment proof image for non-cash payments.'),
-              });
-              return;
-            }
-            if (
-              operationPath.endsWith('/payments') &&
-              ['BANK_TRANSFER', 'CHEQUE'].includes(String(v.method)) &&
-              !String(v.transactionReference ?? '').trim()
-            ) {
-              form.setError('transactionReference', {
-                message: t('Enter the cheque number or bank transaction ID.'),
-              });
-              return;
-            }
-            try {
-              const normalized = normalize(schema, v) as Row;
-              if (/\/units(?:\/|$)/.test(operationPath)) delete normalized.charges;
-              onSubmit(normalized);
-            } catch (e) {
-              setAttemptError(e);
-            }
-          })}
+          id={formId}
+          onSubmit={
+            propertyStep === 'details'
+              ? async (event) => {
+                  event.preventDefault();
+                  if (uploading || locked) return;
+                  const detailNames = fields
+                    .filter(([key]) => !propertyAttachmentFields.has(key))
+                    .map(([key]) => key);
+                  if (
+                    (await form.trigger(detailNames, { shouldFocus: true })) &&
+                    validatePropertyType(form.getValues())
+                  )
+                    onPropertyStep?.('attachments');
+                }
+              : form.handleSubmit(
+                  (v) => {
+                    setAttemptError(undefined);
+                    if (uploading) return;
+                    if (formSchema.properties?.verification) {
+                      const issues = verificationErrors(
+                        v.verification,
+                        Object.keys(formSchema.properties.verification.properties ?? {}),
+                      );
+                      if (issues.length) {
+                        for (const [key, message] of issues)
+                          form.setError('verification.' + key, { message });
+                        form.setFocus('verification.' + issues[0]![0]);
+                        return;
+                      }
+                    }
+                    if (
+                      customerCreate &&
+                      (v.identityType ?? 'CNIC') === 'CNIC' &&
+                      !/^\d{13}$/.test(String(v.identity ?? '').replace(/[ -]/g, ''))
+                    ) {
+                      form.setError('identity', { message: t('Enter all 13 digits of the CNIC.') });
+                      return;
+                    }
+                    if (customerCreate && !isValidPhone(v.phone)) {
+                      form.setError('phone', {
+                        message: t('Enter a valid mobile phone number, for example 0300-1234567.'),
+                      });
+                      return;
+                    }
+                    if (customerCreate && v.secondaryPhone && !isValidPhone(v.secondaryPhone)) {
+                      form.setError('secondaryPhone', {
+                        message: t(
+                          'Enter a valid secondary phone number, for example 0300-7654321.',
+                        ),
+                      });
+                      return;
+                    }
+                    if (
+                      customerForm &&
+                      v.portalAccessEnabled !== false &&
+                      !String(v.email ?? '').trim()
+                    ) {
+                      form.setError('email', {
+                        message: t('Email is required when customer portal access is enabled.'),
+                      });
+                      form.setFocus('email');
+                      return;
+                    }
+                    if (!validatePropertyType(v)) return;
+                    if (v.method === 'OTHER' && !v.methodDetails) {
+                      form.setError('methodDetails', {
+                        message: t('Describe how this payment was made.'),
+                      });
+                      return;
+                    }
+                    if (
+                      operationPath.endsWith('/payments') &&
+                      !['CASH', 'CHEQUE'].includes(String(v.method)) &&
+                      !v.proofImageId
+                    ) {
+                      form.setError('proofImageId', {
+                        message: t('Upload a payment proof image for non-cash payments.'),
+                      });
+                      return;
+                    }
+                    if (
+                      operationPath.endsWith('/payments') &&
+                      ['BANK_TRANSFER', 'CHEQUE'].includes(String(v.method)) &&
+                      !String(v.transactionReference ?? '').trim()
+                    ) {
+                      form.setError('transactionReference', {
+                        message: t('Enter the cheque number or bank transaction ID.'),
+                      });
+                      return;
+                    }
+                    try {
+                      const normalized = normalize(schema, v) as Row;
+                      if (/\/units(?:\/|$)/.test(operationPath)) delete normalized.charges;
+                      onSubmit(normalized);
+                    } catch (e) {
+                      setAttemptError(e);
+                    }
+                  },
+                  (errors) => {
+                    if (
+                      propertyStep === 'attachments' &&
+                      Object.keys(errors).some((key) => !propertyAttachmentFields.has(key))
+                    )
+                      onPropertyStep?.('details');
+                  },
+                )
+          }
           noValidate
         >
-          <div className="form-grid">
-            {operationPath.endsWith('/units') && <PlotCapacityNotice />}
-            {operationPath === '/projects/{projectId}' && entityId && (
-              <PlotCapacityNotice projectId={String(entityId)} />
-            )}
-            {operationPath.includes('/property-purchases') && <PurchaseCostSummary />}
-            {Object.entries(formSchema.properties ?? {})
-              .filter(([key]) => !customerCreate || !['password', 'confirmPassword'].includes(key))
-              .map(([key, field]) => (
-                <SchemaField
-                  key={key}
-                  name={key}
-                  schema={field}
-                  required={
-                    formSchema.required?.includes(key) &&
-                    !(
-                      operationPath === '/projects/{projectId}' &&
-                      ['address', 'phone', 'email'].includes(key)
-                    )
-                  }
-                  entityId={entityId}
-                  disabled={busy || locked || uploading}
-                />
-              ))}
-            {customerCreate && form.watch('portalAccessEnabled') !== false && (
-              <fieldset className="form-section">
-                <legend>{t('Member portal login')}</legend>
-                <p className="muted">
-                  {t(
-                    'A secure password is generated automatically. The member ID, login email and password are emailed to the member. Check their email address before saving.',
-                  )}
-                </p>
-              </fieldset>
-            )}
-          </div>
+          {propertyStep ? (
+            <>
+              <div hidden={propertyStep !== 'details'}>
+                <section className="property-sheet-section">
+                  <h3 tabIndex={-1} data-sheet-focus={propertyStep === 'details' ? '' : undefined}>
+                    {t('Property details')}
+                  </h3>
+                  <div className="form-grid">
+                    {operationPath.endsWith('/units') && <PlotCapacityNotice />}
+                    {renderFields(
+                      fields.filter(
+                        ([key]) =>
+                          !propertyAttachmentFields.has(key) && !propertyLocationFields.has(key),
+                      ),
+                    )}
+                  </div>
+                </section>
+                <section className="property-sheet-section">
+                  <h3>{t('Location')}</h3>
+                  <div className="form-grid">
+                    {renderFields(fields.filter(([key]) => propertyLocationFields.has(key)))}
+                  </div>
+                </section>
+              </div>
+              <div hidden={propertyStep !== 'attachments'}>
+                <section className="property-sheet-section">
+                  <h3
+                    tabIndex={-1}
+                    data-sheet-focus={propertyStep === 'attachments' ? '' : undefined}
+                  >
+                    {t('Features & photos')}
+                  </h3>
+                  <div className="form-grid">
+                    {renderFields(fields.filter(([key]) => propertyAttachmentFields.has(key)))}
+                  </div>
+                </section>
+              </div>
+            </>
+          ) : (
+            <div className="form-grid">
+              {operationPath.endsWith('/units') && <PlotCapacityNotice />}
+              {operationPath === '/projects/{projectId}' && entityId && (
+                <PlotCapacityNotice projectId={String(entityId)} />
+              )}
+              {operationPath.includes('/property-purchases') && <PurchaseCostSummary />}
+              {renderFields(fields)}
+              {projectLandForm && <LandPreview initial={initial} />}
+              {customerCreate && form.watch('portalAccessEnabled') !== false && (
+                <fieldset className="form-section">
+                  <legend>{t('Member portal login')}</legend>
+                  <p className="muted">
+                    {t(
+                      'A secure password is generated automatically. The member ID, login email and password are emailed to the member. Check their email address before saving.',
+                    )}
+                  </p>
+                </fieldset>
+              )}
+            </div>
+          )}
           {error || attemptError ? <ErrorState error={error ?? attemptError} /> : null}
-          <footer className="form-footer">
-            <span>{t(footerNote)}</span>
-            <Button type="submit" busy={busy || uploading} disabled={locked}>
-              {t(label)}
-            </Button>
-          </footer>
+          <FormActions>
+            <div className="form-footer">
+              {propertyStep === 'attachments' ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={busy || uploading}
+                  onClick={() => onPropertyStep?.('details')}
+                >
+                  {t('Back')}
+                </Button>
+              ) : dismissible ? (
+                <ModalClose asChild>
+                  <Button type="button" variant="secondary" disabled={busy || uploading}>
+                    {t('Cancel')}
+                  </Button>
+                </ModalClose>
+              ) : (
+                <span>{t(footerNote)}</span>
+              )}
+              <Button type="submit" form={formId} busy={busy || uploading} disabled={locked}>
+                {t(propertyStep === 'details' ? 'Continue' : label)}
+              </Button>
+            </div>
+          </FormActions>
         </form>
       </FormProvider>
     </Guidance.Provider>
+  );
+}
+
+function LandPreview({ initial }: { initial?: Row }) {
+  const form = useFormContext<Row>();
+  const preview = landPreview(form.watch(), initial);
+  if (!preview.unit) return null;
+  return (
+    <section
+      className="plot-capacity-values form-full"
+      aria-label={t('Land area preview')}
+      aria-live="polite"
+    >
+      <div>
+        <span>{t('Total wastage')}</span>
+        <b>{formatLandArea(preview.wastage, preview.unit)}</b>
+      </div>
+      <div>
+        <span>{t('Wastage (%)')}</span>
+        <b>{preview.percentage}%</b>
+      </div>
+      <div>
+        <span>{t('Net saleable area')}</span>
+        <b>{formatLandArea(preview.net, preview.unit)}</b>
+      </div>
+      {preview.remaining != null && (
+        <div>
+          <span>{t('Remaining available area')}</span>
+          <b>{formatLandArea(preview.remaining, preview.unit)}</b>
+        </div>
+      )}
+    </section>
   );
 }

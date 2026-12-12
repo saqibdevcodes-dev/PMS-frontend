@@ -5,15 +5,16 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, FileText, Printer, RotateCcw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api } from '../../lib/api';
+import { api, queryString } from '../../lib/api';
 import { errorMessage } from '../../lib/error-messages';
 import { operations, resolvePath, operation, projectRoot } from '../../lib/contract';
 import { asRows, row, type Row, type Operation } from '../../lib/types';
-import { labelOf, humanize } from '../../lib/format';
+import { labelOf, humanize, installmentLabel } from '../../lib/format';
 import { can } from '../../stores/auth';
 import { usePreferences } from '../../stores/preferences';
 import { type Resource, resourcePath, actionsFor, actionTitle } from './catalog';
-import { Button, Modal, Skeleton, ErrorState } from '../../components/ui';
+import { Button, SideSheet, Skeleton, ErrorState } from '../../components/ui';
+import { createOperation } from '../../lib/navigation';
 import { DataTable, DisplayValue } from '../../components/DataTable';
 import { Receipt } from './Receipt';
 import { JournalVoucher } from './JournalVoucher';
@@ -114,17 +115,17 @@ export default function RecordDetail({
   const position = row(detail.position);
   return (
     <>
-      <Modal
+      <SideSheet size="extra-wide"
         open
         onOpenChange={(v) => !v && onClose()}
         title={detailTitle}
         description={`${t('{resource} / Record details', { resource: t(resource.label) })}${detailReference && detailTitle !== detailReference ? ` · ${detailReference}` : ''}`}
-        wide
+
       >
         <div className="record-detail">
           {resource.slug === 'bookings' && (
             <Link className="text-link" to={'/payment-plans?booking=' + record.id}>
-              View payment plan
+              View installment plan
             </Link>
           )}
           <div className="detail-summary">
@@ -138,6 +139,35 @@ export default function RecordDetail({
               )}
             </div>
             <div className="detail-actions">
+              {resource.slug === 'inventory' && detail.status === 'AVAILABLE' && can('bookings.create') && (
+                <Button size="small" asChild>
+                  <Link to={'/bookings/new' + queryString({ unitId: record.id })}>
+                    {t('Sell property')}
+                  </Link>
+                </Button>
+              )}
+              {resource.slug === 'vendors' && createOperation('supplier-payments') && (
+                <Button size="small" asChild>
+                  <Link to={'/supplier-payments' + queryString({ vendorId: record.id, create: '1' })}>
+                    {t('Make payment')}
+                  </Link>
+                </Button>
+              )}
+              {resource.slug === 'partners' && (
+                <Button size="small" variant="secondary" asChild>
+                  <Link to={'/capital-transactions' + queryString({ partnerId: record.id })}>
+                    {t('View partner transactions')}
+                  </Link>
+                </Button>
+              )}
+              {resource.slug === 'recovery' && Boolean(detail.bookingId) && can('payments.read') &&
+                createOperation('collections') && (
+                  <Button size="small" asChild>
+                    <Link to={'/collections' + queryString({ bookingId: detail.bookingId, create: '1' })}>
+                      {t('Receive payment')}
+                    </Link>
+                  </Button>
+                )}
               {(resource.slug === 'transfers' || resource.slug === 'possessions') &&
                 ['PENDING', 'COMPLETED'].includes(String(detail.status)) &&
                 Boolean(record.id) && (
@@ -294,7 +324,7 @@ export default function RecordDetail({
                   <strong>{t('Draft Status: Not yet recorded in financial accounts')}</strong>
                   <p style={{ margin: '4px 0 0', fontSize: 12 }}>
                     {t(
-                      'This acquisition draft is saved. Review the purchase cost and click "Post purchase" above to record the property into inventory assets and generate the accounting voucher.',
+                      'Review the purchase cost, then select "Post purchase" to add the property to inventory and create the accounting voucher.',
                     )}
                   </p>
                 </div>
@@ -304,7 +334,7 @@ export default function RecordDetail({
                   className="document-notice"
                   style={{ marginBottom: 16, borderInlineStartColor: 'var(--success, #16a34a)' }}
                 >
-                  <strong>{t('Finalized & Posted')}</strong>
+                  <strong>{t('Posted')}</strong>
                   <p style={{ margin: '4px 0 0', fontSize: 12 }}>
                     {t(
                       'This purchase is officially recorded in project ledger accounts. Click "Print voucher" above to view or print the accounting debit/credit breakdown.',
@@ -342,7 +372,11 @@ export default function RecordDetail({
                     <div key={k}>
                       <dt>{humanize(k)}</dt>
                       <dd>
-                        <DisplayValue name={k} value={v} />
+                        {resource.slug === 'installments' && k === 'label' ? (
+                          installmentLabel(v)
+                        ) : (
+                          <DisplayValue name={k} value={v} />
+                        )}
                       </dd>
                     </div>
                   ))}
@@ -586,7 +620,7 @@ export default function RecordDetail({
               ))
           )}
         </div>
-      </Modal>
+      </SideSheet>
       {receipt && <Receipt id={String(row(detail.receipt).id)} onClose={() => setReceipt(false)} />}
       {voucher && record.id && (
         <JournalVoucher

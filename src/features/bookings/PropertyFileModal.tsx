@@ -8,7 +8,7 @@ import { api } from '../../lib/api';
 import { usePreferences } from '../../stores/preferences';
 import { asRows, row, type Row } from '../../lib/types';
 import { date, humanize } from '../../lib/format';
-import { Button, Modal, Skeleton, ErrorState } from '../../components/ui';
+import { Button, SideSheet, Skeleton, ErrorState } from '../../components/ui';
 import { QRCode } from '../../components/QRCode';
 import { ProjectLogo, useProjectBranding } from '../../components/ProjectLogo';
 import { print } from '../../platform/adapter';
@@ -50,12 +50,12 @@ export function PropertyFileModal({
   };
 
   return (
-    <Modal
+    <SideSheet size="wide"
       open
       onOpenChange={(v) => !v && onClose()}
       title={t('Computerized Property File')}
       description={t('Official property allotment file, computerized schedule and QR verification')}
-      wide
+
     >
       <div className="property-file-container">
         <div className="property-file-toolbar">
@@ -167,7 +167,7 @@ export function PropertyFileModal({
                 </strong>
               </div>
               <div className="financial-metric metric-amber">
-                <span>{t('Outstanding Balance')}</span>
+                <span>{t('Remaining Balance')}</span>
                 <strong>
                   <Money value={position.outstanding ?? 0} />
                 </strong>
@@ -262,6 +262,6 @@ export function PropertyFileModal({
           </div>
         )}
       </div>
-    </Modal>
+    </SideSheet>
   );
 }

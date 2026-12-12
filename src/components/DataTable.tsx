@@ -72,11 +72,15 @@ export function DisplayValue({
       </span>
     );
   if (typeof value === 'object') return <span>{labelOf(row(value))}</span>;
+  if (name === 'action' && typeof value === 'string' && /^[a-z_]+\.[a-z_.]+$/.test(value))
+    return <span>{humanize(value)}</span>;
+  if (name === 'kind' && value === 'CONTRIBUTION') return <span>{humanize(value)}</span>;
   if (
     name === 'paymentType' ||
     name === 'type' ||
     name === 'operation' ||
     name === 'method' ||
+    name === 'treatment' ||
     name === 'source'
   )
     return <span>{humanize(String(value))}</span>;

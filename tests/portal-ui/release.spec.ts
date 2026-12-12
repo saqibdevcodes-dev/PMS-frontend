@@ -152,7 +152,7 @@ test.skip('List for sale has its own named asking-price form and submits the lis
   await page.getByRole('menuitem', { name: 'List for sale', exact: true }).click();
   const d = page.getByRole('dialog', { name: 'List for sale', exact: true });
   await expect(d.locator('.pw-wizard')).toHaveCount(0);
-  await d.getByLabel(/Asking price/).fill('1500.25');
+  await d.getByLabel(/Demand price/i).fill('1500.25');
   await d.getByRole('button', { name: 'Review changes' }).click();
   await d.getByRole('button', { name: 'Confirm & submit' }).click();
   await expect
@@ -162,12 +162,11 @@ test.skip('List for sale has its own named asking-price form and submits the lis
 test('lifecycle editing fetches and preserves full purchase metadata', async ({ page }) => {
   const writes = await setup(page, true);
   await page.goto('/property-lifecycle');
-  await page.getByRole('button', { name: 'Edit purchase & costs' }).click();
+  await page.getByRole('button', { name: 'Edit purchase draft' }).click();
   const d = page.getByRole('dialog');
   await d.getByRole('button', { name: 'Continue to Next Step' }).click();
-  await d.getByRole('button', { name: 'Continue to Next Step' }).click();
   await expect(d.locator('textarea')).toHaveValue(purchase.notes);
-  await d.getByRole('button', { name: 'Update Draft Acquisition' }).click();
+  await d.getByRole('button', { name: 'Save Changes' }).click();
   await expect
     .poll(
       () => writes.find((w) => w.path.endsWith('/property-purchases/' + purchase.id))?.body.notes,

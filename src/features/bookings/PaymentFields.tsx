@@ -84,9 +84,9 @@ export function PaymentFields({
       ) : (
         <>
           <label className="form-field">
-            {t('Down payment')}
+            {t('Advance payment')}
             <MoneyInput
-              aria-label="Down payment"
+              aria-label="Advance payment"
               min="0"
               step="0.01"
               value={value.downPayment}
@@ -130,7 +130,7 @@ export function PaymentFields({
           </label>
           <div className="form-full">
             <p className="payment-equation">
-              Payable amount <Money value={total} /> − down payment{' '}
+              Payable amount <Money value={total} /> − advance payment{' '}
               <Money value={value.downPayment || 0} /> = remaining balance{' '}
               <strong>
                 <Money value={total.minus(value.downPayment || 0)} />
@@ -142,7 +142,7 @@ export function PaymentFields({
             </p>
             <div className="schedule-preview">
               <table>
-                <caption>Payment schedule preview</caption>
+                <caption>Installment plan preview</caption>
                 <thead>
                   <tr>
                     <th>{t('Payment')}</th>

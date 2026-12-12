@@ -39,8 +39,13 @@ export function useUnsavedChanges(dirty: boolean) {
 export function useNavigationGuard() {
   const dirty = drafts((s) => Object.keys(s.items).length > 0);
   const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      dirty && currentLocation.pathname !== nextLocation.pathname,
+    ({ currentLocation, nextLocation, historyAction }) =>
+      dirty && (
+        currentLocation.pathname !== nextLocation.pathname ||
+        (historyAction === 'POP' &&
+          currentLocation.search !== nextLocation.search &&
+          new URLSearchParams(currentLocation.search).get('create') === '1')
+      ),
   );
   useEffect(() => {
     if (blocker.state === 'blocked') {

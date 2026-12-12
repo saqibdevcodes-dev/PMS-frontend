@@ -10,8 +10,11 @@ export function permissionLabel(permission: string) {
     'ndc.approve': 'Issue clearance certificates',
     'possession.approve': 'Complete handovers',
     'users.manage': 'Manage system users',
+    'vendor.created': 'Supplier added',
+    'vendor.updated': 'Supplier updated',
+    'payment.advance_allocated': 'Advance payment adjusted',
   };
   if (direct[permission]) return t(direct[permission]);
   const [scope, action] = permission.split('.');
-  return `${t(scope ?? permission)} — ${t((action ?? '').replaceAll('_', ' '))}`;
+  return `${t((scope ?? permission).replaceAll('_', ' '))} — ${t((action ?? '').replaceAll('_', ' '))}`;
 }

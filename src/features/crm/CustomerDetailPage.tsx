@@ -738,7 +738,7 @@ export default function CustomerDetailPage() {
                           )}
                           {bkg.outstanding != null && Number(bkg.outstanding) > 0 && (
                             <span style={{ marginLeft: 12, color: 'var(--warning)' }}>
-                              {t('Outstanding')}:{' '}
+                              {t('Remaining balance')}:{' '}
                               <Money value={bkg.outstanding} currency={currency} />
                             </span>
                           )}
@@ -815,7 +815,7 @@ export default function CustomerDetailPage() {
                   {t('Customer Statement & Account Ledger')}
                 </h3>
                 <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--muted)' }}>
-                  {t('All customer bookings, payment schedules, and verified records')}
+                  {t('Customer bookings, installment plans and verified records')}
                 </p>
               </div>
 

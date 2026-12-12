@@ -33,13 +33,13 @@ export function JobStatus({
     <div className="job-status" role="status">
       <FileText size={19} />
       <span>
-        <strong>{t('Document generation')}</strong>
+        <strong>{t('Download status')}</strong>
         <small>
           {query.data?.status === 'FAILED'
-            ? String(query.data.error ?? 'Generation failed.')
+            ? t('The file could not be prepared. Try again or contact your administrator.')
             : query.data?.status === 'COMPLETED'
-              ? t('Your private document is ready.')
-              : t('The server is preparing your document.')}
+              ? t('Your file is ready to download.')
+              : t('Preparing your file.')}
         </small>
       </span>
       {query.isError ? (
