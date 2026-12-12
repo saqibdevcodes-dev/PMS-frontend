@@ -27,8 +27,8 @@ try {
   await tar.x({ file: tarFile, cwd: extracted });
   assert.equal(await readFile(join(extracted, 'safe.txt'), 'utf8'), 'packaging compatibility');
   for (const literal of ['!literal', 'x\\\\*', '[abc]', 'file?.txt']) {
-    assert.equal(match.minimatch(literal, match.escape(literal)), true);
-    assert.equal(match.minimatch('different', match.escape(literal)), false);
+    assert.equal(match.minimatch(literal, match.escape(literal), { platform: 'linux' }), true);
+    assert.equal(match.minimatch('different', match.escape(literal), { platform: 'linux' }), false);
   }
   const installerRequire = createRequire(require.resolve('electron-winstaller/package.json'));
   const temp = installerRequire('temp');
