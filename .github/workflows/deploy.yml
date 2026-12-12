@@ -26,6 +26,8 @@ jobs:
       - name: Reject known incident loaders before installation
         run: node scripts/security-check.mjs
       - run: npm ci
+      - name: Verify patched packaging dependencies
+        run: npm run test:dependency-security
       - run: npm run lint
       - run: npm test
       - run: npm run build
