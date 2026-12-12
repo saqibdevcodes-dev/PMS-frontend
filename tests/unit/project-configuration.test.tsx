@@ -1,0 +1,214 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
+import { SchemaForm } from '../../src/components/SchemaForm';
+import { OperationDialog } from '../../src/components/OperationDialog';
+import { DeleteProject } from '../../src/components/DeleteProject';
+import { ProjectLandUse } from '../../src/components/ProjectLandUse';
+import { operation, projectRoot } from '../../src/lib/contract';
+import { useAuth } from '../../src/stores/auth';
+import { usePreferences } from '../../src/stores/preferences';
+import type { User } from '../../src/lib/types';
+
+const projectId = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+const sellerId = 'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb';
+function shell(children: React.ReactNode) {
+  return render(
+    <MemoryRouter>
+      <QueryClientProvider
+        client={
+          new QueryClient({
+            defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+          })
+        }
+      >
+        {children}
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+}
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  useAuth.getState().clear();
+  usePreferences.getState().setLanguage('en');
+});
+
+it('keeps an existing project seller selected while editing and submits a reusable contact identity', async () => {
+  usePreferences.getState().setProject(projectId, 'Project');
+  useAuth.getState().setUser({ permissions: ['projects.read', 'projects.update'] } as User);
+  const fetcher = vi.fn(
+    async (url: string, init?: RequestInit) =>
+      new Response(
+        JSON.stringify({
+          success: true,
+          data:
+            init?.method === 'PATCH'
+              ? { id: projectId }
+              : url.includes('project-sellers')
+                ? {
+                    items: [
+                      {
+                        id: sellerId,
+                        name: 'Landowner',
+                        phone: '03001234567',
+                        project: { name: 'Project' },
+                      },
+                    ],
+                    pagination: { totalPages: 1 },
+                  }
+                : { configured: false },
+        }),
+      ),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  shell(
+    <OperationDialog
+      operation={operation('patch', projectRoot)}
+      title="Edit project"
+      record={{ id: projectId, name: 'Project', location: 'Multan', defaultSellerId: sellerId }}
+      onClose={() => {}}
+    />,
+  );
+  const seller = await screen.findByLabelText('Seller / Landowner');
+  await waitFor(() => expect((seller as HTMLSelectElement).value).toBe(sellerId));
+  fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm & submit' }));
+  await waitFor(() => {
+    const saved = fetcher.mock.calls.find(([, init]) => init?.method === 'PATCH');
+    expect(JSON.parse(String(saved?.[1]?.body))).toMatchObject({ seller: { id: sellerId } });
+  });
+});
+
+it('normalizes the new project seller as an object rather than losing its contact fields', async () => {
+  const submit = vi.fn();
+  const schema = operation('post', '/projects').body!;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ success: true, data: { items: [], pagination: { totalPages: 1 } } }),
+        ),
+    ),
+  );
+  shell(
+    <SchemaForm
+      schema={{ type: 'object', properties: { seller: schema.properties!.seller! } }}
+      operationPath={projectRoot}
+      onSubmit={submit}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText('Seller contact'), { target: { value: 'new' } });
+  fireEvent.change(screen.getByLabelText('Seller name'), { target: { value: 'New landowner' } });
+  fireEvent.change(screen.getByLabelText('Seller phone'), { target: { value: '03001234567' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
+  await waitFor(() =>
+    expect(submit).toHaveBeenCalledWith({
+      seller: { name: 'New landowner', phone: '03001234567' },
+    }),
+  );
+});
+
+it('warns about every project property and sends the signed-in administrator password only after explicit confirmation', async () => {
+  useAuth.getState().setUser({ permissions: ['users.manage'] } as User);
+  usePreferences.getState().setProject(projectId, 'Project');
+  const onDeleted = vi.fn();
+  const fetcher = vi.fn(
+    async (_url: string, init?: RequestInit) =>
+      new Response(
+        JSON.stringify({
+          success: true,
+          data:
+            init?.method === 'DELETE'
+              ? { deleted: true }
+              : { name: 'Project', _count: { units: 12 } },
+        }),
+      ),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  shell(<DeleteProject projectId={projectId} onDeleted={onDeleted} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Delete project' }));
+  await screen.findByText('All 12 properties in this project will be permanently deleted.');
+  const remove = screen.getByRole('button', { name: 'Delete project and all properties' });
+  expect((remove as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText('Your administrator password'), {
+    target: { value: 'OwnPassword123!' },
+  });
+  expect((remove as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(remove);
+  await waitFor(() => expect(onDeleted).toHaveBeenCalledOnce());
+  const call = fetcher.mock.calls.find(([, init]) => init?.method === 'DELETE');
+  expect(JSON.parse(String(call?.[1]?.body))).toEqual({
+    password: 'OwnPassword123!',
+    confirmDeleteProperties: true,
+    expectedPropertyCount: 12,
+  });
+  expect(usePreferences.getState().projectId).toBe('');
+});
+
+it('shows purchased land and named non-plot allocations on the overview', async () => {
+  useAuth.getState().setUser({ permissions: ['projects.read'] } as User);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              landUse: {
+                configured: true,
+                purchasedArea: '100.00',
+                nonPlotArea: '20.00',
+                netPlotArea: '80.00',
+                plannedPlotArea: '75.00',
+                unallocatedArea: '5.00',
+                areaUnit: 'marla',
+                allocations: [{ name: 'Park', area: '20' }],
+              },
+            },
+          }),
+        ),
+    ),
+  );
+  shell(<ProjectLandUse projectId={projectId} />);
+  await screen.findByText('100.00 marla');
+  expect(screen.getByText('80.00 marla')).toBeDefined();
+  expect(screen.getByText('Park: 20 marla')).toBeDefined();
+});
+
+it('shows unconfigured land on the overview and opens a dedicated wastage editor', async () => {
+  useAuth.getState().setUser({ permissions: ['projects.read', 'projects.update'] } as User);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              id: projectId,
+              name: 'Project',
+              plannedPlotCount: 20,
+              plannedPlotArea: '100',
+              plotAreaUnit: 'marla',
+              purchasedArea: null,
+              nonPlotAreas: [],
+              landUse: { configured: false },
+            },
+          }),
+        ),
+    ),
+  );
+  shell(<ProjectLandUse projectId={projectId} />);
+  expect(screen.getByText('Project wastage / non-plot areas')).toBeDefined();
+  const configure = await screen.findByRole('button', { name: 'Configure land & wastage' });
+  await waitFor(() => expect((configure as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(configure);
+  expect(await screen.findByLabelText(/Purchased land area/)).toBeDefined();
+  expect(screen.getByText('Non-plot area (wastage)', { exact: true })).toBeDefined();
+  expect(screen.queryByLabelText('Seller contact')).toBeNull();
+});
