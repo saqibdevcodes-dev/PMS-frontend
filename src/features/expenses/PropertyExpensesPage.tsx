@@ -1,13 +1,14 @@
-﻿import { useState } from 'react';
+﻿import { useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Download, Plus, Search, Settings2 } from 'lucide-react';
+import { Download, Plus, Settings2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api } from '../../lib/api';
+import { api, queryString } from '../../lib/api';
 import { allPages } from '../../lib/pages';
 import { exportAndDownloadReport } from '../../lib/export-download';
 import { errorMessage } from '../../lib/error-messages';
-import { calendarDay, date } from '../../lib/format';
+import { calendarDay } from '../../lib/format';
+import { exactMoney } from '../../lib/exact-money';
 import { queryClient } from '../../lib/query';
 import { asRows, row, type Page, type Row } from '../../lib/types';
 import { saveFile } from '../../platform/adapter';
@@ -16,7 +17,6 @@ import { usePreferences } from '../../stores/preferences';
 import { Money } from '../../components/Money';
 import { DataTable, DisplayValue } from '../../components/DataTable';
 import { Select } from '../../components/Select';
-import { confirmAction } from '../../components/ConfirmDialog';
 import {
   Button,
   EmptyState,
@@ -24,91 +24,119 @@ import {
   SideSheet,
   PageHeading,
   SheetActions,
-  ModalClose,
+  Skeleton,
 } from '../../components/ui';
 import { ProjectRequired, Unauthorized } from '../resources/ResourcePage';
-import { ExpenseCategoryForm, ExpenseField, ExpenseForm } from './ExpenseForms';
+import { JournalVoucher } from '../resources/JournalVoucher';
+import { ExpenseCategoryForm, ExpenseField, ExpenseForm, textValue } from './ExpenseForms';
+import { VoucherForm, VoucherView } from './PaymentVouchers';
 import {
   allOption,
-  expenseTypes,
+  payeeTypes,
   paymentMethods,
+  paymentStatuses,
   rowOptions,
   useExpenseOptions,
   useExpenseSettings,
 } from './expense-options';
 import './property-expenses.css';
 
-type ExpensePage = Page & { summary: Record<'total' | 'property' | 'general' | 'today', string> };
 const cards = [
   ['total', 'Total expenses'],
-  ['property', 'Property expenses'],
-  ['general', 'General expenses'],
-  ['today', 'Today’s expenses'],
+  ['paid', 'Total paid'],
+  ['outstanding', 'Outstanding payments'],
+  ['operating', 'Operating expenses'],
+  ['buybacks', 'Property buybacks'],
+  ['refunds', 'Customer refunds'],
 ] as const;
+type ExpensePage = Page & { summary: Record<(typeof cards)[number][0], string> };
+const labels = {
+  reference: 'Reference number',
+  incurredAt: 'Date',
+  title: 'Expense title',
+  project: 'Project',
+  unit: 'Property',
+  paidTo: 'Payee',
+  payeeName: 'Payee',
+  amount: 'Total amount',
+  paid: 'Paid amount',
+  outstanding: 'Remaining amount',
+  paymentStatus: 'Payment status',
+  paidAt: 'Voucher date',
+  method: 'Payment method',
+};
 const columns = [
   'reference',
   'incurredAt',
+  'title',
   'category',
-  'description',
-  'expenseType',
   'project',
-  'unit',
   'paidTo',
   'amount',
-  'method',
-  'status',
+  'paid',
+  'outstanding',
+  'paymentStatus',
 ];
-const columnLabels = {
-  reference: 'Expense reference',
-  incurredAt: 'Expense date',
-  category: 'Category',
-  expenseType: 'Expense type',
-  project: 'Project',
-  unit: 'Property',
-  paidTo: 'Paid to',
-  method: 'Payment method',
+const voucherColumns = ['reference', 'paidAt', 'payeeName', 'amount', 'method', 'status'];
+type Sheet = {
+  kind: 'form' | 'details' | 'payment' | 'voucher' | 'legacy' | 'categories';
+  id?: string;
+  seed?: Row;
 };
 
 function invalidateExpenseViews() {
   for (const key of [
     'expenses',
+    'expense-detail',
     'expense-history',
+    'expense-payees',
+    'expense-related',
+    'payment-vouchers',
+    'payment-voucher',
+    'voucher-candidates',
     'resource',
     'deal-profitability',
     'property-financial-summary',
     'report',
     'dashboard',
+    'customer-statement',
+    'supplier-statement',
+    'portfolio',
   ])
     void queryClient.invalidateQueries({ queryKey: [key] });
 }
 
+export function expenseDate(value: unknown, timezone: string) {
+  const raw = textValue(value);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  return raw ? calendarDay(new Date(raw), timezone) : '';
+}
+
 export default function PropertyExpensesPage() {
-  const activeProject = usePreferences((state) => state.projectId);
-  const activeProjectName = usePreferences((state) => state.projectName);
-  const activeTimezone = usePreferences((state) => state.timezone);
-  const activeCurrency = usePreferences((state) => state.currency) || 'PKR';
+  const prefs = usePreferences();
   const [params, setParams] = useSearchParams();
-  const [projectId, setProjectId] = useState(activeProject ?? '');
+  const [projectId, setProjectId] = useState(prefs.projectId ?? '');
   const [filters, setFilters] = useState({
-    expenseType: params.get('unitId') ? 'PROPERTY' : '',
-    category: '',
     unitId: params.get('unitId') ?? '',
     from: params.get('from') ?? '',
     to: params.get('to') ?? '',
+    category: '',
     method: '',
-    status: '',
+    paymentStatus: '',
+    payeeType: '',
+    payeeKey: '',
     search: '',
-    sort: 'desc',
   });
   const [source, setSource] = useState('');
+  const [tab, setTab] = useState<'expenses' | 'vouchers' | 'history'>('expenses');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(25);
-  const [sheet, setSheet] = useState<'create' | 'categories' | null>(
-    can('finance.post') && params.get('create') === '1' ? 'create' : null,
+  const [sheet, setSheet] = useState<Sheet | null>(
+    can('finance.post') && params.get('create') === '1' ? { kind: 'form' } : null,
   );
-  const [selected, setSelected] = useState<Row | null>(null);
   const [format, setFormat] = useState<'xlsx' | 'pdf'>('xlsx');
   const [exporting, setExporting] = useState(false);
+  const readable = can('finance.read') && !!projectId;
   const projectsQuery = useQuery({
     queryKey: ['expense-projects'],
     enabled: can('finance.read') && can('projects.read'),
@@ -116,51 +144,84 @@ export default function PropertyExpensesPage() {
   });
   const projects = projectsQuery.data?.length
     ? projectsQuery.data
-    : activeProject
+    : prefs.projectId
       ? [
           {
-            id: activeProject,
-            name: activeProjectName || 'Active project',
-            timezone: activeTimezone,
-            currency: activeCurrency,
+            id: prefs.projectId,
+            name: prefs.projectName || 'Active project',
+            timezone: prefs.timezone,
+            currency: prefs.currency,
           },
         ]
       : [];
   const project = projects.find(({ id }) => id === projectId);
-  const currency = String(project?.currency ?? activeCurrency);
-  const timezone = String(project?.timezone ?? activeTimezone);
-  const projectLabel = String(project?.name ?? 'Active project');
-  const readable = can('finance.read') && !!projectId;
+  const currency = textValue(project?.currency) || prefs.currency || 'PKR';
+  const timezone = textValue(project?.timezone) || prefs.timezone || 'Asia/Karachi';
   const setting = useExpenseSettings(projectId, readable);
-  const units = useExpenseOptions(projectId, 'units', readable && can('inventory.read'));
-  const entries = Object.entries(filters).filter(([, value]) => value);
-  const suffix = new URLSearchParams([
-    ...entries,
-    ['page', String(page)],
-    ['limit', String(limit)],
-  ]).toString();
-  const validDates = !filters.from || !filters.to || filters.from <= filters.to;
-  const expenses = useQuery({
-    queryKey: ['expenses', projectId, suffix],
-    enabled: readable && !source && validDates,
-    queryFn: ({ signal }) =>
-      api<ExpensePage>('/projects/' + projectId + '/expenses?' + suffix, { signal }),
+  const properties = useExpenseOptions(projectId, 'units', readable && can('inventory.read'));
+  const payees = useQuery({
+    queryKey: ['expense-payees', projectId, filters.payeeType],
+    enabled: readable && tab !== 'history',
+    queryFn: async ({ signal }) => {
+      const items: Row[] = [];
+      for (let page = 1; ; page++) {
+        const response = await api<{ items: Row[]; hasMore: boolean }>(
+          '/projects/' +
+            projectId +
+            '/expense-payees' +
+            queryString({ type: filters.payeeType, limit: 100, page }),
+          { signal },
+        );
+        items.push(...response.items);
+        if (!response.hasMore) return items;
+      }
+    },
   });
-  const historyParams = new URLSearchParams({
-    source,
-    page: String(page),
-    limit: String(limit),
-    ...(filters.unitId ? { unitId: filters.unitId } : {}),
+  const validDates = !filters.from || !filters.to || filters.from <= filters.to;
+  const paramsForExpenses = queryString({ ...filters, page, limit });
+  const paramsForVouchers = queryString({
+    payeeKey: filters.payeeKey,
+    payeeType: filters.payeeType,
+    method: filters.method,
+    from: filters.from,
+    to: filters.to,
+    search: filters.search,
+    page,
+    limit,
+  });
+  const paramsForHistory = queryString({
+    source: source || 'PURCHASE',
+    unitId: filters.unitId,
+    page,
+    limit,
+  });
+  const expenses = useQuery({
+    queryKey: ['expenses', projectId, paramsForExpenses],
+    enabled: readable && tab === 'expenses' && validDates,
+    queryFn: ({ signal }) =>
+      api<ExpensePage>('/projects/' + projectId + '/expenses' + paramsForExpenses, { signal }),
+  });
+  const vouchers = useQuery({
+    queryKey: ['payment-vouchers', projectId, paramsForVouchers],
+    enabled: readable && tab === 'vouchers' && validDates,
+    queryFn: ({ signal }) =>
+      api<Page>('/projects/' + projectId + '/payment-vouchers' + paramsForVouchers, { signal }),
   });
   const history = useQuery({
-    queryKey: ['expense-history', projectId, historyParams.toString()],
-    enabled: readable && !!source,
+    queryKey: ['expense-history', projectId, paramsForHistory],
+    enabled: readable && tab === 'history',
     queryFn: ({ signal }) =>
-      api<Page>('/projects/' + projectId + '/expense-history?' + historyParams, { signal }),
+      api<Page>('/projects/' + projectId + '/expense-history' + paramsForHistory, { signal }),
+  });
+  const detail = useQuery({
+    queryKey: ['expense-detail', projectId, sheet?.id],
+    enabled: readable && (sheet?.kind === 'details' || sheet?.kind === 'form') && !!sheet.id,
+    queryFn: ({ signal }) =>
+      api<Row>('/projects/' + projectId + '/expenses/' + sheet?.id, { signal }),
   });
   const categories = [
     ...new Set([
-      ...(setting.data?.categories.map(({ name }) => name) ?? []),
+      ...(setting.data?.categories.map((entry) => entry.name) ?? []),
       ...(setting.data?.recordedCategories ?? []),
     ]),
   ].sort((a, b) => a.localeCompare(b));
@@ -168,79 +229,98 @@ export default function PropertyExpensesPage() {
     setFilters((current) => ({
       ...current,
       [key]: value,
-      ...(key === 'expenseType' && value === 'GENERAL' ? { unitId: '' } : {}),
+      ...(key === 'payeeType' ? { payeeKey: '' } : {}),
     }));
     setPage(1);
   };
+  const selectProject = (id: string) => {
+    setProjectId(id);
+    setFilters((current) => ({ ...current, unitId: '', category: '', payeeKey: '' }));
+    setPage(1);
+  };
   const close = () => {
+    setSheet(null);
     if (params.has('create')) {
       const next = new URLSearchParams(params);
       next.delete('create');
       setParams(next, { replace: true });
     }
-    setSheet(null);
   };
-  const selectProject = (id: string) => {
-    setProjectId(id);
-    setFilters((current) => ({ ...current, unitId: '', category: '' }));
-    setPage(1);
-  };
-  const runExport = async () => {
+  async function runExport() {
     setExporting(true);
     try {
-      const { status, ...criteria } = Object.fromEntries(entries);
+      const criteria = Object.fromEntries(Object.entries(filters).filter(([, value]) => value));
       await exportAndDownloadReport({
         projectId,
         format,
-        report: {
-          kind: 'detailed-expense-report',
-          ...criteria,
-          expenseStatus: status || 'ALL',
-        },
+        report:
+          tab === 'vouchers'
+            ? {
+                kind: 'payment-voucher-register',
+                ...Object.fromEntries(
+                  Object.entries(criteria).filter(([key]) =>
+                    ['payeeKey', 'payeeType', 'method', 'from', 'to', 'search'].includes(key),
+                  ),
+                ),
+              }
+            : { kind: 'detailed-expense-report', ...criteria, expenseStatus: 'ALL' },
       });
     } catch {
-      // The shared download handler displays the export error.
+      // The shared export handler displays errors.
     } finally {
       setExporting(false);
     }
-  };
+  }
 
   if (!can('finance.read')) return <Unauthorized />;
-  if (!projectId) return <ProjectRequired />;
-  const query = source ? history : expenses;
-
+  if (!projectId && !projects.length) return <ProjectRequired />;
+  const query = tab === 'expenses' ? expenses : tab === 'vouchers' ? vouchers : history;
+  const personOptions = [allOption('All payees'), ...rowOptions(payees.data)];
+  const setMode = (mode: typeof tab) => {
+    setTab(mode);
+    setPage(1);
+  };
+  const showDetail = (record: Row) =>
+    setSheet(
+      tab === 'vouchers'
+        ? { kind: 'voucher', id: record.id }
+        : tab === 'history'
+          ? { kind: 'details', seed: record }
+          : { kind: 'details', id: record.id },
+    );
   return (
     <>
       <PageHeading
-        eyebrow="Payments & expenses"
         title="Expenses"
-        description="Track what each project pays for day-to-day operations and individual properties."
+        description="Manage project expenses, outstanding balances and payment vouchers."
         actions={
           <>
             {can('settings.manage') && (
               <Button
                 variant="secondary"
-                onClick={() => setSheet('categories')}
                 disabled={!setting.data}
+                onClick={() => setSheet({ kind: 'categories' })}
               >
                 <Settings2 size={16} /> Categories
               </Button>
             )}
             {can('finance.post') && (
-              <Button onClick={() => setSheet('create')}>
+              <Button disabled={!projectId} onClick={() => setSheet({ kind: 'form' })}>
                 <Plus size={16} /> Add expense
               </Button>
             )}
           </>
         }
       />
-      {!source && (
-        <section className="expense-totals" aria-label="Posted expense totals">
+      {tab === 'expenses' && (
+        <div className="expense-totals">
           {cards.map(([key, label]) => (
-            <div className="panel expense-total" key={key}>
+            <div className="card expense-total" key={key}>
               <span>{label}</span>
               <strong>
-                {expenses.data ? (
+                {expenses.isLoading ? (
+                  '…'
+                ) : expenses.data ? (
                   <Money value={expenses.data.summary[key]} currency={currency} />
                 ) : (
                   '—'
@@ -248,74 +328,113 @@ export default function PropertyExpensesPage() {
               </strong>
             </div>
           ))}
-        </section>
+        </div>
       )}
-      <section className="panel">
+      <section className="card">
+        <nav className="expense-tabs" aria-label="Expense registers">
+          <Button
+            variant={tab === 'expenses' ? 'primary' : 'secondary'}
+            onClick={() => setMode('expenses')}
+          >
+            Expenses
+          </Button>
+          <Button
+            variant={tab === 'vouchers' ? 'primary' : 'secondary'}
+            onClick={() => setMode('vouchers')}
+          >
+            Payment vouchers
+          </Button>
+          <Button
+            variant={tab === 'history' ? 'primary' : 'secondary'}
+            onClick={() => setMode('history')}
+          >
+            Historical costs
+          </Button>
+        </nav>
         <div className="expense-toolbar">
           <ExpenseField label="Project">
             <Select
               aria-label="Filter by project"
-              options={rowOptions(projects)}
               value={projectId}
               onChange={selectProject}
+              options={
+                projectId
+                  ? rowOptions(projects)
+                  : [allOption('Choose a project'), ...rowOptions(projects)]
+              }
             />
           </ExpenseField>
-          <ExpenseField label="View">
-            <Select
-              aria-label="Expense view"
-              value={source}
-              onChange={(value) => {
-                setSource(value);
-                setPage(1);
-              }}
-              options={[
-                allOption('Centralized expenses'),
-                { value: 'PURCHASE', label: 'Historical purchase expenses' },
-                { value: 'SALE', label: 'Historical sale expenses' },
-              ]}
-            />
-          </ExpenseField>
-          {filters.expenseType !== 'GENERAL' && can('inventory.read') && (
+          {tab !== 'vouchers' && (can('inventory.read') || !!filters.unitId) && (
             <ExpenseField label="Property">
               <Select
                 aria-label="Filter by property"
                 value={filters.unitId}
                 onChange={(value) => filter('unitId', value)}
-                options={[allOption('All properties'), ...rowOptions(units.data, 'number')]}
+                options={[allOption('All properties'), ...rowOptions(properties.data, 'number')]}
               />
             </ExpenseField>
           )}
-          {!source && (
+          {tab === 'history' ? (
+            <ExpenseField label="Source">
+              <Select
+                aria-label="Historical expense source"
+                value={source || 'PURCHASE'}
+                options={[
+                  { value: 'PURCHASE', label: 'Historical purchase expenses' },
+                  { value: 'SALE', label: 'Historical selling expenses' },
+                ]}
+                onChange={(value) => {
+                  setSource(value);
+                  setPage(1);
+                }}
+              />
+            </ExpenseField>
+          ) : (
             <>
               <ExpenseField label="Search">
-                <div className="input-icon">
-                  <Search size={16} />
-                  <input
-                    aria-label="Search expenses"
-                    placeholder="Reference, description or payee"
-                    maxLength={200}
-                    value={filters.search}
-                    onChange={(event) => filter('search', event.target.value)}
-                  />
-                </div>
-              </ExpenseField>
-              <ExpenseField label="Type">
-                <Select
-                  aria-label="Filter by expense type"
-                  value={filters.expenseType}
-                  onChange={(value) => filter('expenseType', value)}
-                  options={[allOption('All types'), ...expenseTypes]}
+                <input
+                  value={filters.search}
+                  onChange={(e) => filter('search', e.target.value)}
+                  placeholder={tab === 'expenses' ? 'Search expenses' : 'Search vouchers'}
                 />
               </ExpenseField>
-              <ExpenseField label="Category">
+              {tab === 'expenses' && (
+                <>
+                  <ExpenseField label="Category">
+                    <Select
+                      aria-label="Filter by category"
+                      value={filters.category}
+                      onChange={(value) => filter('category', value)}
+                      options={[
+                        allOption('All categories'),
+                        ...categories.map((value) => ({ value, label: value })),
+                      ]}
+                    />
+                  </ExpenseField>
+                  <ExpenseField label="Payment status">
+                    <Select
+                      aria-label="Filter by payment status"
+                      value={filters.paymentStatus}
+                      onChange={(value) => filter('paymentStatus', value)}
+                      options={[allOption('All statuses'), ...paymentStatuses]}
+                    />
+                  </ExpenseField>
+                </>
+              )}
+              <ExpenseField label="Payee type">
                 <Select
-                  aria-label="Filter by category"
-                  value={filters.category}
-                  onChange={(value) => filter('category', value)}
-                  options={[
-                    allOption('All categories'),
-                    ...categories.map((value) => ({ value, label: value })),
-                  ]}
+                  aria-label="Filter by payee type"
+                  value={filters.payeeType}
+                  onChange={(value) => filter('payeeType', value)}
+                  options={[allOption('All payee types'), ...payeeTypes]}
+                />
+              </ExpenseField>
+              <ExpenseField label="Payee">
+                <Select
+                  aria-label="Filter by payee"
+                  options={personOptions}
+                  value={filters.payeeKey}
+                  onChange={(value) => filter('payeeKey', value)}
                 />
               </ExpenseField>
               <ExpenseField label="Payment method">
@@ -323,61 +442,38 @@ export default function PropertyExpensesPage() {
                   aria-label="Filter by payment method"
                   value={filters.method}
                   onChange={(value) => filter('method', value)}
-                  options={[allOption('All payment methods'), ...paymentMethods]}
-                />
-              </ExpenseField>
-              <ExpenseField label="Status">
-                <Select
-                  aria-label="Filter by status"
-                  value={filters.status}
-                  onChange={(value) => filter('status', value)}
-                  options={[
-                    allOption('All statuses'),
-                    { value: 'POSTED', label: 'Posted' },
-                    { value: 'REVERSED', label: 'Reversed' },
-                  ]}
+                  options={[allOption('All methods'), ...paymentMethods]}
                 />
               </ExpenseField>
               <ExpenseField label="From">
                 <input
                   type="date"
                   value={filters.from}
-                  onChange={(event) => filter('from', event.target.value)}
+                  onChange={(e) => filter('from', e.target.value)}
                 />
               </ExpenseField>
               <ExpenseField label="To">
                 <input
                   type="date"
-                  value={filters.to}
                   min={filters.from || undefined}
-                  onChange={(event) => filter('to', event.target.value)}
-                />
-              </ExpenseField>
-              <ExpenseField label="Date order">
-                <Select
-                  aria-label="Sort by date"
-                  value={filters.sort}
-                  onChange={(value) => filter('sort', value)}
-                  options={[
-                    { value: 'desc', label: 'Newest first' },
-                    { value: 'asc', label: 'Oldest first' },
-                  ]}
+                  value={filters.to}
+                  onChange={(e) => filter('to', e.target.value)}
                 />
               </ExpenseField>
               {can('reports.export') && can('reports.read') && (
                 <div className="expense-export">
                   <Select
                     aria-label="Export format"
+                    value={format}
                     options={[
                       { value: 'xlsx', label: 'Excel' },
                       { value: 'pdf', label: 'PDF' },
                     ]}
-                    value={format}
                     onChange={(value) => setFormat(value as typeof format)}
                   />
                   <Button
                     variant="secondary"
-                    disabled={!validDates || exporting}
+                    disabled={!projectId || !validDates}
                     busy={exporting}
                     onClick={() => void runExport()}
                   >
@@ -388,23 +484,23 @@ export default function PropertyExpensesPage() {
             </>
           )}
         </div>
-        {source && (
-          <p className="expense-history-note">
-            Read-only costs from the original purchase or sale. These remain in the original
-            financial records.
-          </p>
-        )}
-        {!source && !validDates ? (
+        {tab !== 'history' && !validDates ? (
           <p className="expense-history-note" role="alert">
             The end date must be on or after the start date.
           </p>
-        ) : query.isError ? (
+        ) : query.error ? (
           <ErrorState error={query.error} retry={() => void query.refetch()} />
         ) : (
           <DataTable
             data={query.data?.items ?? []}
-            columns={source ? ['reference', 'incurredAt', 'unit', 'amount', 'status'] : columns}
-            columnLabels={columnLabels}
+            columns={
+              tab === 'vouchers'
+                ? voucherColumns
+                : tab === 'history'
+                  ? ['reference', 'incurredAt', 'unit', 'amount', 'status']
+                  : columns
+            }
+            columnLabels={labels}
             currency={currency}
             busy={query.isLoading}
             page={page}
@@ -415,202 +511,353 @@ export default function PropertyExpensesPage() {
               setLimit(value);
               setPage(1);
             }}
-            onRow={setSelected}
+            onRow={showDetail}
             empty={
-              <EmptyState title={source ? 'No historical costs found' : 'No expenses found'} />
+              <EmptyState
+                title={
+                  tab === 'vouchers'
+                    ? 'No payment vouchers found'
+                    : tab === 'history'
+                      ? 'No historical costs found'
+                      : 'No expenses found'
+                }
+              />
             }
-            actions={(record) => (
-              <Button size="small" variant="secondary" onClick={() => setSelected(record)}>
-                View
-              </Button>
+            actions={(item) => (
+              <div className="expense-row-actions">
+                <Button size="small" variant="secondary" onClick={() => showDetail(item)}>
+                  {tab === 'vouchers' ? 'View voucher' : 'View details'}
+                </Button>
+                {tab === 'expenses' && can('finance.post') && item.status === 'DRAFT' && (
+                  <Button
+                    size="small"
+                    variant="secondary"
+                    onClick={() => setSheet({ kind: 'form', id: item.id })}
+                  >
+                    Edit draft
+                  </Button>
+                )}
+                {tab === 'expenses' &&
+                  can('finance.post') &&
+                  exactMoney(item.outstanding).gt(0) && (
+                    <Button
+                      size="small"
+                      variant="secondary"
+                      onClick={() => setSheet({ kind: 'payment', seed: item })}
+                    >
+                      Record payment
+                    </Button>
+                  )}
+              </div>
             )}
-            renderCell={(column, record) => {
-              if (column === 'project') return projectLabel;
-              if (column === 'unit') return String(row(record.unit).number ?? '—');
-              if (column === 'expenseType')
-                return record.unitId ? 'Property expense' : 'General expense';
+            renderCell={(column, item) => {
+              if (column === 'project') return textValue(project?.name);
+              if (column === 'unit') return textValue(row(item.unit).number) || '—';
+              if (column === 'title') return textValue(item.title ?? item.description);
               if (column === 'paidTo')
-                return String(record.paidTo ?? row(record.vendor).name ?? '—');
-              if (column === 'incurredAt')
-                return formatExpenseDate(record.incurredAt ?? record.date, timezone);
+                return textValue(item.paidTo ?? row(item.vendor).name) || '—';
+              if (column === 'incurredAt' || column === 'paidAt')
+                return expenseDate(item[column] ?? item.date, timezone);
+              if (column === 'paymentStatus')
+                return (
+                  paymentStatuses.find((status) => status.value === item.paymentStatus)?.label ??
+                  textValue(item.status)
+                );
+              if (column === 'outstanding' || column === 'paid')
+                return <Money value={item[column]} currency={currency} />;
               return undefined;
             }}
           />
         )}
       </section>
-      {sheet === 'create' && (
-        <ExpenseForm
-          project={projectId}
-          unit={filters.unitId}
-          timezone={timezone}
-          projects={projects}
+      {sheet?.kind === 'categories' && setting.data && (
+        <ExpenseCategoryForm
+          key={projectId}
+          projectId={projectId}
+          categories={setting.data.categories}
+          company={setting.data.company}
           onClose={close}
-          onSaved={(id) => {
-            close();
-            if (id !== projectId) selectProject(id);
-            setSource('');
-            setPage(1);
+        />
+      )}
+      {sheet?.kind === 'form' && (!sheet.id || detail.data) && (
+        <ExpenseForm
+          key={sheet.id ?? 'new'}
+          project={projectId}
+          projects={projects}
+          timezone={timezone}
+          unit={filters.unitId}
+          record={sheet.id ? detail.data : undefined}
+          onClose={close}
+          onSaved={(id, voucherId) => {
             invalidateExpenseViews();
+            if (id !== projectId) selectProject(id);
+            close();
+            if (voucherId) setSheet({ kind: 'voucher', id: voucherId });
           }}
         />
       )}
-      {sheet === 'categories' && setting.data && (
-        <ExpenseCategoryForm
+      {sheet?.kind === 'details' && (sheet.id ? detail.data : sheet.seed) && (
+        <ExpenseDetails
+          key={sheet.id ?? textValue(sheet.seed?.reference)}
+          record={(sheet.id ? detail.data : sheet.seed)!}
+          historical={!sheet.id}
           projectId={projectId}
-          categories={setting.data.categories}
+          currency={currency}
+          timezone={timezone}
           onClose={close}
+          onVoucher={(id) => setSheet({ kind: 'voucher', id })}
+          onJournal={(id) => setSheet({ kind: 'legacy', id })}
+          onEdit={(id) => setSheet({ kind: 'form', id })}
+          onPay={(seed) => setSheet({ kind: 'payment', seed })}
         />
       )}
-      {selected && (
-        <ExpenseDetails
-          record={selected}
-          historical={!!source}
-          currency={currency}
+      {sheet?.kind === 'payment' && sheet.seed && (
+        <VoucherForm
           projectId={projectId}
+          seed={sheet.seed}
+          currency={currency}
           timezone={timezone}
-          onClose={() => setSelected(null)}
+          onClose={close}
+          onSaved={(id) => {
+            invalidateExpenseViews();
+            setSheet({ kind: 'voucher', id });
+          }}
         />
+      )}
+      {sheet?.kind === 'voucher' && sheet.id && (
+        <VoucherView
+          projectId={projectId}
+          id={sheet.id}
+          onClose={close}
+          onChanged={invalidateExpenseViews}
+        />
+      )}
+      {sheet?.kind === 'legacy' && sheet.id && (
+        <JournalVoucher id={sheet.id} project={projectId} onClose={close} />
+      )}
+      {(sheet?.kind === 'details' || sheet?.kind === 'form') && sheet.id && !detail.data && (
+        <SideSheet open title="Expense details" onOpenChange={(open) => !open && close()}>
+          {detail.error ? (
+            <ErrorState error={detail.error} retry={() => void detail.refetch()} />
+          ) : (
+            <Skeleton />
+          )}
+        </SideSheet>
       )}
     </>
   );
 }
 
-function formatExpenseDate(value: unknown, timezone: string) {
-  const text = String(value ?? '');
-  if (!text || Number.isNaN(Date.parse(text))) return '—';
-  return date(text.length === 10 ? text : calendarDay(new Date(text), timezone));
-}
-
 function ExpenseDetails({
   record,
   historical,
-  currency,
   projectId,
+  currency,
   timezone,
   onClose,
+  onEdit,
+  onPay,
+  onVoucher,
+  onJournal,
 }: {
   record: Row;
   historical: boolean;
-  currency: string;
   projectId: string;
+  currency: string;
   timezone: string;
   onClose: () => void;
+  onEdit: (id: string) => void;
+  onPay: (row: Row) => void;
+  onVoucher: (id: string) => void;
+  onJournal: (id: string) => void;
 }) {
-  const [showReversal, setShowReversal] = useState(false);
+  const [action, setAction] = useState<'reverse' | 'complete-buyback' | ''>('');
   const [reason, setReason] = useState('');
-  const reverse = useMutation({
+  const mutation = useMutation({
     mutationFn: () =>
-      api('/projects/' + projectId + '/expenses/' + record.id + '/reverse', {
+      api('/projects/' + projectId + '/expenses/' + record.id + '/' + action, {
         method: 'POST',
         body: { reason },
       }),
     onSuccess: () => {
+      toast.success(
+        action === 'reverse' ? 'Expense reversed' : 'Ownership returned to the company',
+      );
       invalidateExpenseViews();
-      toast.success('Expense reversed');
-      onClose();
+      setAction('');
+      setReason('');
     },
     onError: (error) => toast.error(errorMessage(error)),
   });
   const download = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (doc: Row) => {
       const { url } = await api<{ url: string }>(
-        '/projects/' + projectId + '/documents/' + record.documentId + '/download',
+        '/projects/' + projectId + '/documents/' + doc.id + '/download',
       );
-      await saveFile(
-        url,
-        String(row(record.document).name ?? 'expense-' + record.reference + '-attachment'),
-      );
+      await saveFile(url, textValue(doc.name) || 'Expense attachment');
     },
     onError: (error) => toast.error(errorMessage(error)),
   });
-  const fields = [
-    ['Date', formatExpenseDate(record.incurredAt ?? record.date, timezone)],
-    ['Property', row(record.unit).number],
+  const outstanding =
+    record.status === 'POSTED'
+      ? exactMoney(record.amount).minus(exactMoney(record.paidAmount)).toFixed(2)
+      : '0.00';
+  const fields: [string, ReactNode][] = [
+    ['Date', expenseDate(record.incurredAt ?? record.date, timezone)],
+    ['Property', textValue(row(record.unit).number)],
     ['Status', <DisplayValue name="status" value={record.status} />],
-    ['Amount', <Money value={record.amount} currency={currency} />],
-    ...(!historical
-      ? [
-          ['Type', record.unitId ? 'Property expense' : 'General expense'],
-          ['Category', record.category],
-          ['Description', record.description],
-          ['Paid to', record.paidTo ?? row(record.vendor).name],
-          ['Payment method', <DisplayValue name="method" value={record.method} />],
-          ['Payment account', row(record.paymentAccount).name],
-          ['Accounting treatment', <DisplayValue name="treatment" value={record.treatment} />],
-          ['Journal reference', row(record.journal).reference],
-        ]
-      : []),
-  ] as const;
+    ['Total amount', <Money value={record.amount} currency={currency} />],
+  ];
+  if (!historical)
+    fields.push(
+      ['Category', textValue(record.category)],
+      ['Payee', textValue(record.paidTo ?? row(record.vendor).name)],
+      ['Paid amount', <Money value={record.paidAmount} currency={currency} />],
+      ['Remaining amount', <Money value={outstanding} currency={currency} />],
+      ['Description', textValue(record.description)],
+      ['Remarks', textValue(record.remarks)],
+      ['Original sale', textValue(row(record.booking).reference)],
+      ['Supplier purchase', textValue(row(record.purchase).reference)],
+      ['Ownership transferred', expenseDate(record.completedAt, timezone)],
+    );
+  const attachments = [
+    ...asRows(record.attachments).map((item) => row(item.document)),
+    ...(record.document ? [row(record.document)] : []),
+  ];
   return (
     <SideSheet
       open
-      title={String(record.reference ?? 'Expense details')}
-      busy={reverse.isPending}
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
+      title={textValue(record.reference) || 'Expense details'}
+      description={textValue(record.title)}
+      size="wide"
+      onOpenChange={(open) => !open && onClose()}
+      busy={mutation.isPending}
     >
       <div className="modal-body expense-sheet">
         <dl className="expense-detail">
-          {fields.map(([label, value]) => (
-            <div key={String(label)}>
-              <dt>{String(label)}</dt>
-              <dd>{(value ?? '—') as React.ReactNode}</dd>
-            </div>
-          ))}
+          {fields
+            .filter(([, value]) => value)
+            .map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
         </dl>
         {historical &&
           asRows(record.items).map((item, index) => (
-            <div className="expense-history-line" key={String(item.id ?? index)}>
-              <span>{String(item.name ?? item.category ?? 'Expense')}</span>
+            <div className="expense-history-line" key={item.id ?? index}>
+              <span>{textValue(item.name ?? item.category)}</span>
               <Money value={item.amount} currency={currency} />
             </div>
           ))}
-        {!historical && Boolean(record.documentId) && can('documents.read') && (
-          <Button variant="secondary" busy={download.isPending} onClick={() => download.mutate()}>
-            Download supporting document
-          </Button>
-        )}
-        {showReversal && (
-          <ExpenseField label="Reason for reversal">
-            <textarea
-              value={reason}
-              maxLength={1000}
-              onChange={(event) => setReason(event.target.value)}
-            />
-          </ExpenseField>
-        )}
-        <SheetActions>
-          <div className="form-footer">
-            <ModalClose asChild>
-              <Button variant="secondary">Close</Button>
-            </ModalClose>
-            {!historical && record.status === 'POSTED' && can('finance.reverse') && (
-              <Button
-                variant="danger"
-                busy={reverse.isPending}
-                disabled={reverse.isPending || (showReversal && reason.trim().length < 3)}
-                onClick={async () => {
-                  if (!showReversal) {
-                    setShowReversal(true);
-                    return;
-                  }
-                  if (
-                    await confirmAction({
-                      title: 'Reverse expense?',
-                      description:
-                        'The system will post a reversing journal and retain the original expense.',
-                      confirm: 'Reverse expense',
-                    })
-                  )
-                    reverse.mutate();
-                }}
-              >
-                Reverse expense
+        {can('documents.read') &&
+          attachments.map((doc) => (
+            <Button
+              key={doc.id}
+              variant="secondary"
+              busy={download.isPending}
+              onClick={() => download.mutate(doc)}
+            >
+              Download {textValue(doc.name)}
+            </Button>
+          ))}
+        {!historical && (
+          <>
+            <h3>Payment history</h3>
+            {asRows(record.allocations).map((item) => {
+              const voucher = row(item.voucher);
+              return (
+                <div className="expense-allocation" key={textValue(voucher.id)}>
+                  <span>
+                    {textValue(voucher.reference)} · {expenseDate(voucher.paidAt, timezone)} ·{' '}
+                    {textValue(voucher.status)}
+                  </span>
+                  <Money value={item.amount} currency={currency} />
+                  <Button
+                    variant="secondary"
+                    size="small"
+                    onClick={() => onVoucher(textValue(voucher.id))}
+                  >
+                    View voucher
+                  </Button>
+                </div>
+              );
+            })}
+            {record.kind === 'LEGACY' && record.journalId ? (
+              <Button variant="secondary" onClick={() => onJournal(textValue(record.journalId))}>
+                Print original voucher
               </Button>
+            ) : (
+              !asRows(record.allocations).length && <p>No payments recorded.</p>
             )}
-          </div>
-        </SheetActions>
+            {action && (
+              <ExpenseField
+                label={action === 'reverse' ? 'Reason for reversal' : 'Ownership transfer remarks'}
+              >
+                <textarea
+                  maxLength={1000}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              </ExpenseField>
+            )}
+            {mutation.error && <p role="alert">{errorMessage(mutation.error)}</p>}
+            <SheetActions>
+              <div className="form-footer">
+                {record.status === 'DRAFT' && can('finance.post') && (
+                  <Button onClick={() => onEdit(record.id!)}>Edit draft</Button>
+                )}
+                {exactMoney(outstanding).gt(0) && can('finance.post') && (
+                  <Button onClick={() => onPay({ ...record, outstanding })}>
+                    Generate voucher
+                  </Button>
+                )}
+                {record.kind === 'BUYBACK' &&
+                  record.status === 'POSTED' &&
+                  !record.completedAt &&
+                  can('transfers.approve') && (
+                    <Button
+                      variant="secondary"
+                      busy={mutation.isPending}
+                      disabled={action === 'complete-buyback' && reason.trim().length < 3}
+                      onClick={() => {
+                        if (action === 'complete-buyback') mutation.mutate();
+                        else {
+                          setAction('complete-buyback');
+                          setReason('');
+                        }
+                      }}
+                    >
+                      {action === 'complete-buyback'
+                        ? 'Confirm ownership transfer'
+                        : 'Complete buyback'}
+                    </Button>
+                  )}
+                {record.status === 'POSTED' &&
+                  can('finance.reverse') &&
+                  (record.kind !== 'BUYBACK' ||
+                    !record.completedAt ||
+                    can('transfers.approve')) && (
+                    <Button
+                      variant="danger"
+                      busy={mutation.isPending}
+                      disabled={action === 'reverse' && reason.trim().length < 3}
+                      onClick={() => {
+                        if (action === 'reverse') mutation.mutate();
+                        else {
+                          setAction('reverse');
+                          setReason('');
+                        }
+                      }}
+                    >
+                      {action === 'reverse' ? 'Confirm reversal' : 'Reverse transaction'}
+                    </Button>
+                  )}
+              </div>
+            </SheetActions>
+          </>
+        )}
       </div>
     </SideSheet>
   );

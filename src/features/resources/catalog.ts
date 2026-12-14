@@ -282,7 +282,7 @@ export const resources: Resource[] = [
     icon: ReceiptText,
     group: 'Accounts & administration',
     permission: 'finance.read',
-    description: 'Record property expenses and view the related vouchers.',
+    description: 'Record expenses, manage payables and generate payment vouchers.',
     columns: [
       'reference',
       'category',
@@ -443,7 +443,6 @@ export function actionsFor(resource: Resource, record?: Row) {
         op.method !== 'get' &&
         !(resource.slug === 'projects' && op.method === 'delete') &&
         !op.path.includes('/portal') &&
-        !op.path.endsWith('/property-purchases/{id}/expenses') &&
         (record
           ? resource.slug === 'projects'
             ? op.path === '/projects/{projectId}'

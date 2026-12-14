@@ -49,7 +49,7 @@ export function PropertyPurchaseGuide() {
             <h3>{t('Property Purchase Process')}</h3>
             <p>
               {t(
-                'Record the purchase, add expenses, list the property, book the sale and review profit or loss.',
+                'Record the purchase, list the property, book the sale and review profit or loss.',
               )}
             </p>
           </div>
@@ -80,11 +80,7 @@ export function PropertyPurchaseGuide() {
           <span className="purchase-step-num">1</span>
           <div>
             <strong>{t('Save as Draft')}</strong>
-            <p>
-              {t(
-                'Enter property details, seller info, base price, legal/taxes, and renovation expenses without affecting general accounts.',
-              )}
-            </p>
+            <p>{t('Enter the property details, seller and agreed purchase price.')}</p>
           </div>
         </div>
         <div className="purchase-step-arrow">

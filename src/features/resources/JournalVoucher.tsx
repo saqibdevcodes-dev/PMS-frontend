@@ -30,9 +30,18 @@ type Voucher = {
   }[];
 };
 
-export function JournalVoucher({ id, onClose }: { id: string; onClose: () => void }) {
+export function JournalVoucher({
+  id,
+  project,
+  onClose,
+}: {
+  id: string;
+  project?: string;
+  onClose: () => void;
+}) {
   useLocale();
-  const projectId = usePreferences((s) => s.projectId);
+  const activeProject = usePreferences((s) => s.projectId);
+  const projectId = project ?? activeProject;
   const query = useQuery({
     queryKey: ['journal-voucher', projectId, id],
     queryFn: ({ signal }) => api<Voucher>(`/projects/${projectId}/journals/${id}`, { signal }),
@@ -40,7 +49,12 @@ export function JournalVoucher({ id, onClose }: { id: string; onClose: () => voi
   const voucher = query.data;
 
   return (
-    <SideSheet size="extra-wide" open onOpenChange={(open) => !open && onClose()} title={t('Journal voucher')} >
+    <SideSheet
+      size="extra-wide"
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={t('Journal voucher')}
+    >
       <div className="modal-body printable-receipt journal-voucher journal-voucher-container">
         {query.isLoading ? (
           <Skeleton />
@@ -169,7 +183,9 @@ export function JournalVoucher({ id, onClose }: { id: string; onClose: () => voi
                 <div className="voucher-footer-actions">
                   <Button
                     onClick={() =>
-                      void Promise.resolve(print()).catch((error) => toast.error(errorMessage(error)))
+                      void Promise.resolve(print()).catch((error) =>
+                        toast.error(errorMessage(error)),
+                      )
                     }
                   >
                     <Printer size={16} />

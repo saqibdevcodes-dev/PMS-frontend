@@ -1842,23 +1842,6 @@ export interface paths {
         patch: operations["patch__projects__projectId_property_purchases__id"];
         trace?: never;
     };
-    "/projects/{projectId}/property-purchases/{id}/expenses": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Historical acquisition expenses are read-only */
-        patch: operations["patch__projects__projectId_property_purchases__id_expenses"];
-        trace?: never;
-    };
     "/projects/{projectId}/property-purchases/{id}/post": {
         parameters: {
             query?: never;
@@ -1904,6 +1887,230 @@ export interface paths {
         put?: never;
         /** Move an investment-finalized property to active selling inventory with asking price */
         post: operations["post__projects__projectId_property_purchases__id_list_for_sale"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List expenses, payables and acquisition transactions */
+        get: operations["get__projects__projectId_expenses"];
+        put?: never;
+        /** Create a centralized expense, optionally with its first payment */
+        post: operations["post__projects__projectId_expenses"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/expenses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Expense details, attachments and payment history */
+        get: operations["get__projects__projectId_expenses__id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit or post a draft expense */
+        patch: operations["patch__projects__projectId_expenses__id"];
+        trace?: never;
+    };
+    "/projects/{projectId}/expenses/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reverse a posted expense */
+        post: operations["post__projects__projectId_expenses__id_reverse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/expenses/{id}/complete-buyback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept the property back into company inventory */
+        post: operations["post__projects__projectId_expenses__id_complete_buyback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/expense-payees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List payees with expense history */
+        get: operations["get__projects__projectId_expense_payees"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/expense-employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List active employees assigned to this project */
+        get: operations["get__projects__projectId_expense_employees"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/buyback-sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fully paid properties owned by the selected customer */
+        get: operations["get__projects__projectId_buyback_sales"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/expense-refund-credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cleared receipts with unused credit available for a standalone customer refund */
+        get: operations["get__projects__projectId_expense_refund_credits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/expense-supplier-balances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Supplier purchases with available balances */
+        get: operations["get__projects__projectId_expense_supplier_balances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/payment-vouchers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Central payment voucher register */
+        get: operations["get__projects__projectId_payment_vouchers"];
+        put?: never;
+        /** Post a single or consolidated payment voucher */
+        post: operations["post__projects__projectId_payment_vouchers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/payment-vouchers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an issued payment voucher */
+        get: operations["get__projects__projectId_payment_vouchers__id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/payment-vouchers/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download or reprint a payment voucher */
+        get: operations["get__projects__projectId_payment_vouchers__id_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/payment-vouchers/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reverse a voucher and reopen its outstanding amounts */
+        post: operations["post__projects__projectId_payment_vouchers__id_reverse"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1974,41 +2181,6 @@ export interface paths {
         get: operations["get__projects__projectId_expense_history"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/projects/{projectId}/expenses": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List centralized operating and capitalized expenses */
-        get: operations["get__projects__projectId_expenses"];
-        put?: never;
-        /** Post a project expense; Idempotency-Key required for typed expenses */
-        post: operations["post__projects__projectId_expenses"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/projects/{projectId}/expenses/{id}/reverse": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Reverse an expense while retaining its audit history */
-        post: operations["post__projects__projectId_expenses__id_reverse"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2809,6 +2981,7 @@ export interface components {
             employeeLedgers?: components["schemas"]["EmployeeLedgerEntry"][];
             expenses?: components["schemas"]["Expense"][];
             supplierPayments?: components["schemas"]["SupplierPayment"][];
+            paymentVouchers?: components["schemas"]["PaymentVoucher"][];
             partners?: components["schemas"]["Partner"][];
             capitalTransactions?: components["schemas"]["CapitalTransaction"][];
         };
@@ -3020,6 +3193,7 @@ export interface components {
             createdBy?: string;
             approvedBy?: string | null;
             confirmedAt?: string | null;
+            boughtBackAt?: string | null;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -3040,6 +3214,7 @@ export interface components {
             cancellation?: components["schemas"]["Cancellation"] | null;
             possessions?: components["schemas"]["Possession"][];
             documents?: components["schemas"]["Document"][];
+            outgoingExpenses?: components["schemas"]["Expense"][];
         };
         BookingOwner: {
             id?: string;
@@ -3101,6 +3276,7 @@ export interface components {
             allocations?: components["schemas"]["PaymentAllocation"][];
             receipt?: components["schemas"]["Receipt"] | null;
             verifications?: components["schemas"]["PaymentVerification"][];
+            refundExpenses?: components["schemas"]["Expense"][];
         };
         PaymentVerification: {
             id?: string;
@@ -3281,6 +3457,7 @@ export interface components {
             requestedBy?: string;
             paidAt?: string | null;
             paymentReference?: string | null;
+            expenses?: components["schemas"]["Expense"][];
             cancellation?: components["schemas"]["Cancellation"];
         };
         Possession: {
@@ -3323,6 +3500,8 @@ export interface components {
             banks?: components["schemas"]["BankAccount"][];
             expenseAccounts?: components["schemas"]["Expense"][];
             expensePaymentAccounts?: components["schemas"]["Expense"][];
+            expensePayables?: components["schemas"]["Expense"][];
+            paymentVouchers?: components["schemas"]["PaymentVoucher"][];
             supplierPayments?: components["schemas"]["SupplierPayment"][];
             partnerCapital?: components["schemas"]["Partner"][];
             capitalCashAccounts?: components["schemas"]["CapitalTransaction"][];
@@ -3339,6 +3518,10 @@ export interface components {
             journals?: components["schemas"]["Journal"][];
         };
         Journal: {
+            paymentVoucher?: components["schemas"]["PaymentVoucher"] | null;
+            paymentVoucherReversal?: components["schemas"]["PaymentVoucher"] | null;
+            buybackTransfer?: components["schemas"]["Expense"] | null;
+            buybackTransferReversal?: components["schemas"]["Expense"] | null;
             purchase?: components["schemas"]["PropertyPurchase"] | null;
             reversedPurchase?: components["schemas"]["PropertyPurchase"] | null;
             supplierPayment?: components["schemas"]["SupplierPayment"] | null;
@@ -3486,22 +3669,40 @@ export interface components {
             purchaseId?: string | null;
             unitId?: string | null;
             vendorId?: string | null;
-            expenseAccountId?: string;
-            paymentAccountId?: string;
+            bookingId?: string | null;
+            cancellationRefundId?: string | null;
+            refundPaymentId?: string | null;
+            payableAccountId?: string | null;
+            expenseAccountId?: string | null;
+            paymentAccountId?: string | null;
             reference?: string;
             category?: string;
             treatment?: string;
+            kind?: string;
+            title?: string | null;
             description?: string;
+            remarks?: string;
             amount?: components["schemas"]["Money"];
+            paidAmount?: components["schemas"]["Money"];
+            paymentStatus?: string;
             /** Format: date-time */
             incurredAt?: string;
-            method?: string;
+            method?: string | null;
             transactionReference?: string | null;
             paidTo?: string | null;
+            payeeType?: string | null;
+            payeeId?: string | null;
+            payeeKey?: string | null;
+            payeeDetails?: string | null;
             documentId?: string | null;
             status?: string;
-            journalId?: string;
+            journalId?: string | null;
             reversalId?: string | null;
+            transferJournalId?: string | null;
+            transferReversalId?: string | null;
+            completedAt?: string | null;
+            completedBy?: string | null;
+            priorUnitStatus?: ("AVAILABLE" | "RESERVED" | "BOOKED" | "SOLD" | "BLOCKED" | "TRANSFER_PENDING" | "POSSESSION_READY" | "POSSESSED") | null;
             createdBy?: string;
             /** Format: date-time */
             createdAt?: string;
@@ -3509,11 +3710,64 @@ export interface components {
             purchase?: components["schemas"]["PropertyPurchase"] | null;
             unit?: components["schemas"]["Unit"] | null;
             vendor?: components["schemas"]["Vendor"] | null;
-            expenseAccount?: components["schemas"]["Account"];
+            booking?: components["schemas"]["Booking"] | null;
+            cancellationRefund?: components["schemas"]["Refund"] | null;
+            refundPayment?: components["schemas"]["Payment"] | null;
+            payableAccount?: components["schemas"]["Account"] | null;
+            expenseAccount?: components["schemas"]["Account"] | null;
+            paymentAccount?: components["schemas"]["Account"] | null;
+            journal?: components["schemas"]["Journal"] | null;
+            reversal?: components["schemas"]["Journal"] | null;
+            transferJournal?: components["schemas"]["Journal"] | null;
+            transferReversal?: components["schemas"]["Journal"] | null;
+            document?: components["schemas"]["Document"] | null;
+            attachments?: components["schemas"]["ExpenseAttachment"][];
+            allocations?: components["schemas"]["ExpensePaymentAllocation"][];
+        };
+        ExpenseAttachment: {
+            expenseId?: string;
+            documentId?: string;
+            expense?: components["schemas"]["Expense"];
+            document?: components["schemas"]["Document"];
+        };
+        PaymentVoucher: {
+            id?: string;
+            projectId?: string;
+            paymentAccountId?: string;
+            reference?: string;
+            payeeKey?: string;
+            payeeType?: string;
+            payeeName?: string;
+            payeeDetails?: string | null;
+            /** Format: date-time */
+            paidAt?: string;
+            method?: string;
+            transactionReference?: string | null;
+            remarks?: string;
+            preparedBy?: string;
+            approvedBy?: string;
+            receivedBy?: string;
+            company?: unknown;
+            amount?: components["schemas"]["Money"];
+            status?: string;
+            journalId?: string;
+            reversalId?: string | null;
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            project?: components["schemas"]["Project"];
             paymentAccount?: components["schemas"]["Account"];
             journal?: components["schemas"]["Journal"];
             reversal?: components["schemas"]["Journal"] | null;
-            document?: components["schemas"]["Document"] | null;
+            allocations?: components["schemas"]["ExpensePaymentAllocation"][];
+        };
+        ExpensePaymentAllocation: {
+            voucherId?: string;
+            expenseId?: string;
+            amount?: components["schemas"]["Money"];
+            priorPaid?: components["schemas"]["Money"];
+            voucher?: components["schemas"]["PaymentVoucher"];
+            expense?: components["schemas"]["Expense"];
         };
         Partner: {
             id?: string;
@@ -3553,6 +3807,7 @@ export interface components {
             reversal?: components["schemas"]["Journal"] | null;
         };
         Document: {
+            expenseAttachments?: components["schemas"]["ExpenseAttachment"][];
             expenses?: components["schemas"]["Expense"][];
             allProjectCustomers?: boolean;
             portalVisible?: boolean;
@@ -18364,11 +18619,8 @@ export interface operations {
                     /** Format: date */
                     purchaseDate: string;
                     price: string;
-                    /** @default 0 */
                     taxes?: string;
-                    /** @default 0 */
                     legalFees?: string;
-                    /** @default 0 */
                     brokerage?: string;
                     otherCosts?: string;
                     expenseItems?: {
@@ -18627,11 +18879,8 @@ export interface operations {
                     /** Format: date */
                     purchaseDate: string;
                     price: string;
-                    /** @default 0 */
                     taxes?: string;
-                    /** @default 0 */
                     legalFees?: string;
-                    /** @default 0 */
                     brokerage?: string;
                     otherCosts?: string;
                     expenseItems?: {
@@ -18644,114 +18893,6 @@ export interface operations {
                     fileReference: string;
                     /** @default  */
                     notes?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Successful operation. Monetary model fields are decimal strings. Lists with pagination return items and pagination inside data. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @constant */
-                        success: true;
-                        data: components["schemas"]["PropertyPurchase"];
-                        meta: {
-                            requestId: string;
-                        };
-                    };
-                };
-            };
-            /** @description Malformed request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Invalid, expired or revoked session */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Permission, origin or separation-of-duties denial */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Record missing or outside project scope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Workflow, uniqueness or concurrency conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Validation or business rule failure */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Distributed rate limit */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unexpected server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    patch__projects__projectId_property_purchases__id_expenses: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
                 };
             };
         };
@@ -19095,6 +19236,1876 @@ export interface operations {
                             purchase: components["schemas"]["PropertyPurchase"];
                             unit: components["schemas"]["Unit"];
                         };
+                        meta: {
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid, expired or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Permission, origin or separation-of-duties denial */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Record missing or outside project scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Workflow, uniqueness or concurrency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation or business rule failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Distributed rate limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get__projects__projectId_expenses: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                search?: string;
+                status?: string;
+                from?: string;
+                to?: string;
+                sort?: "asc" | "desc";
+                kind?: "OPERATING" | "CAPITALIZED" | "BUYBACK" | "CUSTOMER_REFUND" | "SUPPLIER_PAYMENT" | "LEGACY";
+                payeeType?: "CUSTOMER" | "SUPPLIER" | "EMPLOYEE" | "AGENT" | "OTHER";
+                payeeKey?: string;
+                paymentStatus?: "DRAFT" | "PENDING" | "PARTIAL" | "PAID" | "REVERSED";
+                accountId?: string;
+                unitId?: string;
+                purchaseId?: string;
+                category?: string;
+                expenseType?: "GENERAL" | "PROPERTY";
+                treatment?: "OPERATING" | "CAPITALIZED" | "SUPPLIER_SETTLEMENT" | "CUSTOMER_REFUND";
+                method?: "CASH" | "BANK_TRANSFER" | "CHEQUE" | "CARD" | "OTHER";
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation. Monetary model fields are decimal strings. Lists with pagination return items and pagination inside data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            items: (components["schemas"]["Expense"] & {
+                                /** @enum {string} */
+                                expenseType: "GENERAL" | "PROPERTY";
+                                paid: components["schemas"]["Money"];
+                                outstanding: components["schemas"]["Money"];
+                            })[];
+                            pagination: {
+                                page: number;
+                                limit: number;
+                                total: number;
+                                totalPages: number;
+                            };
+                            summary: {
+                                total: components["schemas"]["Money"];
+                                property: components["schemas"]["Money"];
+                                general: components["schemas"]["Money"];
+                                today: components["schemas"]["Money"];
+                                paid: components["schemas"]["Money"];
+                                outstanding: components["schemas"]["Money"];
+                                operating: components["schemas"]["Money"];
+                                buybacks: components["schemas"]["Money"];
+                                refunds: components["schemas"]["Money"];
+                            };
+                        };
+                        meta: {
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid, expired or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Permission, origin or separation-of-duties denial */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Record missing or outside project scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Workflow, uniqueness or concurrency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation or business rule failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Distributed rate limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post__projects__projectId_expenses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @default OPERATING
+                     * @enum {string}
+                     */
+                    kind?: "OPERATING" | "CAPITALIZED" | "BUYBACK" | "CUSTOMER_REFUND" | "SUPPLIER_PAYMENT";
+                    category: string;
+                    title: string;
+                    /** @default  */
+                    description?: string;
+                    /** @default  */
+                    remarks?: string;
+                    /** @enum {string} */
+                    payeeType: "CUSTOMER" | "SUPPLIER" | "EMPLOYEE" | "AGENT" | "OTHER";
+                    /** Format: uuid */
+                    payeeId?: string;
+                    payeeName?: string;
+                    /** Format: uuid */
+                    unitId?: string;
+                    /** Format: uuid */
+                    bookingId?: string;
+                    /** Format: uuid */
+                    purchaseId?: string;
+                    /** Format: uuid */
+                    refundPaymentId?: string;
+                    /** Format: uuid */
+                    cancellationRefundId?: string;
+                    amount: string;
+                    /** Format: date */
+                    incurredAt: string;
+                    /** Format: uuid */
+                    expenseAccountId?: string;
+                    attachmentIds?: string[];
+                    /** @default false */
+                    draft?: boolean;
+                    initialPayment?: {
+                        /** Format: uuid */
+                        paymentAccountId: string;
+                        /** @enum {string} */
+                        method: "CASH" | "BANK_TRANSFER" | "CHEQUE" | "CARD" | "OTHER";
+                        /** Format: date */
+                        paidAt: string;
+                        transactionReference?: string;
+                        /** @default  */
+                        remarks?: string;
+                        /** @default  */
+                        receivedBy?: string;
+                        amount: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Successful operation. Monetary model fields are decimal strings. Lists with pagination return items and pagination inside data. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            expense: components["schemas"]["Expense"];
+                            voucher: components["schemas"]["PaymentVoucher"] | null;
+                        };
+                        meta: {
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid, expired or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Permission, origin or separation-of-duties denial */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Record missing or outside project scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Workflow, uniqueness or concurrency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation or business rule failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Distributed rate limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get__projects__projectId_expenses__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation. Monetary model fields are decimal strings. Lists with pagination return items and pagination inside data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["Expense"];
+                        meta: {
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid, expired or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Permission, origin or separation-of-duties denial */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Record missing or outside project scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Workflow, uniqueness or concurrency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation or business rule failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Distributed rate limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    patch__projects__projectId_expenses__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @default OPERATING
+                     * @enum {string}
+                     */
+                    kind?: "OPERATING" | "CAPITALIZED" | "BUYBACK" | "CUSTOMER_REFUND" | "SUPPLIER_PAYMENT";
+                    category: string;
+                    title: string;
+                    /** @default  */
+                    description?: string;
+                    /** @default  */
+                    remarks?: string;
+                    /** @enum {string} */
+                    payeeType: "CUSTOMER" | "SUPPLIER" | "EMPLOYEE" | "AGENT" | "OTHER";
+                    /** Format: uuid */
+                    payeeId?: string;
+                    payeeName?: string;
+                    /** Format: uuid */
+                    unitId?: string;
+                    /** Format: uuid */
+                    bookingId?: string;
+                    /** Format: uuid */
+                    purchaseId?: string;
+                    /** Format: uuid */
+                    refundPaymentId?: string;
+                    /** Format: uuid */
+                    cancellationRefundId?: string;
+                    amount: string;
+                    /** Format: date */
+                    incurredAt: string;
+                    /** Format: uuid */
+                    expenseAccountId?: string;
+                    attachmentIds?: string[];
+                    /** @default false */
+                    draft?: boolean;
+                    initialPayment?: {
+                        /** Format: uuid */
+                        paymentAccountId: string;
+                        /** @enum {string} */
+                        method: "CASH" | "BANK_TRANSFER" | "CHEQUE" | "CARD" | "OTHER";
+                        /** Format: date */
+                        paidAt: string;
+                        transactionReference?: string;
+                        /** @default  */
+                        remarks?: string;
+                        /** @default  */
+                        receivedBy?: string;
+                        amount: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Successful operation. Monetary model fields are decimal strings. Lists with pagination return items and pagination inside data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            expense: components["schemas"]["Expense"];
+                            voucher: components["schemas"]["PaymentVoucher"] | null;
+                        };
+                        meta: {
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid, expired or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Permission, origin or separation-of-duties denial */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Record missing or outside project scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Workflow, uniqueness or concurrency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation or business rule failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Distributed rate limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post__projects__projectId_expenses__id_reverse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful operation. Monetary model fields are decimal strings. Lists with pagination return items and pagination inside data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["Expense"];
+                        meta: {
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid, expired or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Permission, origin or separation-of-duties denial */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Record missing or outside project scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Workflow, uniqueness or concurrency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation or business rule failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Distributed rate limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post__projects__projectId_expenses__id_complete_buyback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful operation. Monetary model fields are decimal strings. Lists with pagination return items and pagination inside data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["Expense"];
+                        meta: {
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid, expired or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Permission, origin or separation-of-duties denial */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Record missing or outside project scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Workflow, uniqueness or concurrency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation or business rule failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Distributed rate limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get__projects__projectId_expense_payees: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                search?: string;
+                status?: string;
+                from?: string;
+                to?: string;
+                sort?: "asc" | "desc";
+                type?: "CUSTOMER" | "SUPPLIER" | "EMPLOYEE" | "AGENT" | "OTHER";
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation. Monetary model fields are decimal strings. Lists with pagination return items and pagination inside data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            items: {
+                                id: string;
+                                name: string;
+                                type: string;
+                            }[];
+                            hasMore: boolean;
+                        };
+                        meta: {
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid, expired or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Permission, origin or separation-of-duties denial */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Record missing or outside project scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Workflow, uniqueness or concurrency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation or business rule failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Distributed rate limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get__projects__projectId_expense_employees: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                search?: string;
+                status?: string;
+                from?: string;
+                to?: string;
+                sort?: "asc" | "desc";
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation. Monetary model fields are decimal strings. Lists with pagination return items and pagination inside data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            items: {
+                                id: string;
+                                name: string;
+                            }[];
+                            pagination: {
+                                page: number;
+                                limit: number;
+                                total: number;
+                                totalPages: number;
+                            };
+                        };
+                        meta: {
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid, expired or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Permission, origin or separation-of-duties denial */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Record missing or outside project scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Workflow, uniqueness or concurrency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation or business rule failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Distributed rate limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get__projects__projectId_buyback_sales: {
+        parameters: {
+            query: {
+                customerId: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation. Monetary model fields are decimal strings. Lists with pagination return items and pagination inside data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["Project"];
+                        meta: {
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid, expired or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Permission, origin or separation-of-duties denial */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Record missing or outside project scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Workflow, uniqueness or concurrency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation or business rule failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Distributed rate limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get__projects__projectId_expense_refund_credits: {
+        parameters: {
+            query: {
+                customerId: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation. Monetary model fields are decimal strings. Lists with pagination return items and pagination inside data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["Project"];
+                        meta: {
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid, expired or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Permission, origin or separation-of-duties denial */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Record missing or outside project scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Workflow, uniqueness or concurrency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation or business rule failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Distributed rate limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get__projects__projectId_expense_supplier_balances: {
+        parameters: {
+            query: {
+                vendorId: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation. Monetary model fields are decimal strings. Lists with pagination return items and pagination inside data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["Project"];
+                        meta: {
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid, expired or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Permission, origin or separation-of-duties denial */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Record missing or outside project scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Workflow, uniqueness or concurrency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation or business rule failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Distributed rate limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get__projects__projectId_payment_vouchers: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                search?: string;
+                status?: string;
+                from?: string;
+                to?: string;
+                sort?: "asc" | "desc";
+                payeeKey?: string;
+                payeeType?: "CUSTOMER" | "SUPPLIER" | "EMPLOYEE" | "AGENT" | "OTHER";
+                method?: "CASH" | "BANK_TRANSFER" | "CHEQUE" | "CARD" | "OTHER";
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation. Monetary model fields are decimal strings. Lists with pagination return items and pagination inside data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            items: components["schemas"]["PaymentVoucher"][];
+                            pagination: {
+                                page: number;
+                                limit: number;
+                                total: number;
+                                totalPages: number;
+                            };
+                        };
+                        meta: {
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid, expired or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Permission, origin or separation-of-duties denial */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Record missing or outside project scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Workflow, uniqueness or concurrency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation or business rule failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Distributed rate limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post__projects__projectId_payment_vouchers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    paymentAccountId: string;
+                    /** @enum {string} */
+                    method: "CASH" | "BANK_TRANSFER" | "CHEQUE" | "CARD" | "OTHER";
+                    /** Format: date */
+                    paidAt: string;
+                    transactionReference?: string;
+                    /** @default  */
+                    remarks?: string;
+                    /** @default  */
+                    receivedBy?: string;
+                    allocations: {
+                        /** Format: uuid */
+                        expenseId: string;
+                        amount: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Successful operation. Monetary model fields are decimal strings. Lists with pagination return items and pagination inside data. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["PaymentVoucher"];
+                        meta: {
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid, expired or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Permission, origin or separation-of-duties denial */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Record missing or outside project scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Workflow, uniqueness or concurrency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation or business rule failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Distributed rate limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get__projects__projectId_payment_vouchers__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation. Monetary model fields are decimal strings. Lists with pagination return items and pagination inside data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["PaymentVoucher"];
+                        meta: {
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid, expired or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Permission, origin or separation-of-duties denial */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Record missing or outside project scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Workflow, uniqueness or concurrency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation or business rule failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Distributed rate limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get__projects__projectId_payment_vouchers__id_pdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Issued voucher PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid, expired or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Permission, origin or separation-of-duties denial */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Record missing or outside project scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Workflow, uniqueness or concurrency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation or business rule failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Distributed rate limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post__projects__projectId_payment_vouchers__id_reverse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful operation. Monetary model fields are decimal strings. Lists with pagination return items and pagination inside data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["PaymentVoucher"];
                         meta: {
                             requestId: string;
                         };
@@ -19557,6 +21568,12 @@ export interface operations {
                                 name: string;
                             }[];
                             recordedCategories: string[];
+                            company: {
+                                name: string;
+                                address: string;
+                                phone: string;
+                                email: string;
+                            } | null;
                         };
                         meta: {
                             requestId: string;
@@ -19656,6 +21673,12 @@ export interface operations {
                         appliesTo: "BOTH" | "GENERAL" | "PROPERTY";
                         accountId: string | null;
                     }[];
+                    company?: {
+                        name: string;
+                        address: string;
+                        phone: string;
+                        email: string | "";
+                    };
                 };
             };
         };
@@ -19802,378 +21825,6 @@ export interface operations {
                                 totalPages: number;
                             };
                         };
-                        meta: {
-                            requestId: string;
-                        };
-                    };
-                };
-            };
-            /** @description Malformed request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Invalid, expired or revoked session */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Permission, origin or separation-of-duties denial */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Record missing or outside project scope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Workflow, uniqueness or concurrency conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Validation or business rule failure */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Distributed rate limit */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unexpected server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    get__projects__projectId_expenses: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                search?: string;
-                status?: string;
-                from?: string;
-                to?: string;
-                sort?: "asc" | "desc";
-                accountId?: string;
-                unitId?: string;
-                purchaseId?: string;
-                category?: string;
-                expenseType?: "GENERAL" | "PROPERTY";
-                treatment?: "OPERATING" | "CAPITALIZED";
-                method?: "CASH" | "BANK_TRANSFER" | "CHEQUE" | "CARD" | "OTHER";
-            };
-            header?: never;
-            path: {
-                projectId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful operation. Monetary model fields are decimal strings. Lists with pagination return items and pagination inside data. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @constant */
-                        success: true;
-                        data: {
-                            items: (components["schemas"]["Expense"] & {
-                                /** @enum {string} */
-                                expenseType: "GENERAL" | "PROPERTY";
-                            })[];
-                            pagination: {
-                                page: number;
-                                limit: number;
-                                total: number;
-                                totalPages: number;
-                            };
-                            summary: {
-                                total: components["schemas"]["Money"];
-                                property: components["schemas"]["Money"];
-                                general: components["schemas"]["Money"];
-                                today: components["schemas"]["Money"];
-                            };
-                        };
-                        meta: {
-                            requestId: string;
-                        };
-                    };
-                };
-            };
-            /** @description Malformed request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Invalid, expired or revoked session */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Permission, origin or separation-of-duties denial */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Record missing or outside project scope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Workflow, uniqueness or concurrency conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Validation or business rule failure */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Distributed rate limit */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unexpected server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    post__projects__projectId_expenses: {
-        parameters: {
-            query?: never;
-            header: {
-                "Idempotency-Key": string;
-            };
-            path: {
-                projectId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    expenseType?: "GENERAL" | "PROPERTY";
-                    paidTo?: string | null;
-                    documentId?: string | null;
-                    purchaseId?: string | null;
-                    unitId?: string | null;
-                    vendorId?: string | null;
-                    /** Format: uuid */
-                    expenseAccountId?: string;
-                    /** Format: uuid */
-                    paymentAccountId: string;
-                    category: string;
-                    /**
-                     * @default OPERATING
-                     * @enum {string}
-                     */
-                    treatment?: "OPERATING" | "CAPITALIZED";
-                    description: string;
-                    amount: string;
-                    incurredAt: string;
-                    /** @enum {string} */
-                    method: "CASH" | "BANK_TRANSFER" | "CHEQUE" | "CARD" | "OTHER";
-                    transactionReference?: string | null;
-                };
-            };
-        };
-        responses: {
-            /** @description Successful operation. Monetary model fields are decimal strings. Lists with pagination return items and pagination inside data. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @constant */
-                        success: true;
-                        data: components["schemas"]["Project"];
-                        meta: {
-                            requestId: string;
-                        };
-                    };
-                };
-            };
-            /** @description Malformed request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Invalid, expired or revoked session */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Permission, origin or separation-of-duties denial */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Record missing or outside project scope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Workflow, uniqueness or concurrency conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Validation or business rule failure */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Distributed rate limit */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unexpected server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    post__projects__projectId_expenses__id_reverse: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Successful operation. Monetary model fields are decimal strings. Lists with pagination return items and pagination inside data. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @constant */
-                        success: true;
-                        data: components["schemas"]["Project"];
                         meta: {
                             requestId: string;
                         };
@@ -24821,7 +26472,7 @@ export interface operations {
     get__projects__projectId_reports: {
         parameters: {
             query: {
-                kind: "sales" | "inventory" | "collections" | "installments" | "outstanding" | "ageing" | "defaulters" | "dealer-sales" | "customer-statement" | "cancellations" | "refunds" | "ndcs" | "transfers" | "possession" | "ledger" | "vendor-ledger" | "cash-book" | "bank-book" | "trial-balance" | "income-statement" | "balance-sheet" | "deal-profitability" | "sales-payment-report" | "product-sales-report" | "sales-by-clients-top-5" | "sales-by-products-top-5" | "sale-order-report" | "invoice-aging-sales" | "detailed-sales-report" | "sales-return-report" | "product-purchase-report" | "purchase-report" | "invoice-aging-purchase" | "purchase-order-report" | "detailed-purchase-report" | "purchase-return-report" | "pnl-cogs-periodic" | "pnl-stock-change-periodic" | "pnl-cogs" | "pnl-opening-closing-stock" | "productwise-profit-loss" | "invoicewise-profit-loss" | "clientwise-profit-loss" | "expense-report" | "detailed-expense-report" | "inventory-report" | "inventory-valuation-fifo" | "day-book" | "cash-flow" | "tax-report";
+                kind: "sales" | "inventory" | "collections" | "installments" | "outstanding" | "ageing" | "defaulters" | "dealer-sales" | "customer-statement" | "cancellations" | "refunds" | "ndcs" | "transfers" | "possession" | "ledger" | "vendor-ledger" | "cash-book" | "bank-book" | "trial-balance" | "income-statement" | "balance-sheet" | "deal-profitability" | "sales-payment-report" | "product-sales-report" | "sales-by-clients-top-5" | "sales-by-products-top-5" | "sale-order-report" | "invoice-aging-sales" | "detailed-sales-report" | "sales-return-report" | "product-purchase-report" | "purchase-report" | "invoice-aging-purchase" | "purchase-order-report" | "detailed-purchase-report" | "purchase-return-report" | "pnl-cogs-periodic" | "pnl-stock-change-periodic" | "pnl-cogs" | "pnl-opening-closing-stock" | "productwise-profit-loss" | "invoicewise-profit-loss" | "clientwise-profit-loss" | "expense-report" | "detailed-expense-report" | "project-expense-report" | "payee-expense-report" | "outstanding-payables" | "property-buyback-report" | "customer-refund-report" | "payment-voucher-register" | "expense-payment-history" | "inventory-report" | "inventory-valuation-fifo" | "day-book" | "cash-flow" | "tax-report";
                 from?: string;
                 to?: string;
                 phase?: string;
@@ -24834,7 +26485,10 @@ export interface operations {
                 expenseType?: "GENERAL" | "PROPERTY";
                 category?: string;
                 method?: "CASH" | "BANK_TRANSFER" | "CHEQUE" | "CARD" | "OTHER";
-                expenseStatus?: "ALL" | "POSTED" | "REVERSED";
+                payeeKey?: string;
+                payeeType?: "CUSTOMER" | "SUPPLIER" | "EMPLOYEE" | "AGENT" | "OTHER";
+                paymentStatus?: "DRAFT" | "PENDING" | "PARTIAL" | "PAID" | "REVERSED";
+                expenseStatus?: "ALL" | "DRAFT" | "POSTED" | "REVERSED";
                 search?: string;
                 sort?: "asc" | "desc";
                 granularity?: "daily" | "weekly" | "monthly";
@@ -24999,7 +26653,7 @@ export interface operations {
                 "application/json": {
                     report: {
                         /** @enum {string} */
-                        kind: "sales" | "inventory" | "collections" | "installments" | "outstanding" | "ageing" | "defaulters" | "dealer-sales" | "customer-statement" | "cancellations" | "refunds" | "ndcs" | "transfers" | "possession" | "ledger" | "vendor-ledger" | "cash-book" | "bank-book" | "trial-balance" | "income-statement" | "balance-sheet" | "deal-profitability" | "sales-payment-report" | "product-sales-report" | "sales-by-clients-top-5" | "sales-by-products-top-5" | "sale-order-report" | "invoice-aging-sales" | "detailed-sales-report" | "sales-return-report" | "product-purchase-report" | "purchase-report" | "invoice-aging-purchase" | "purchase-order-report" | "detailed-purchase-report" | "purchase-return-report" | "pnl-cogs-periodic" | "pnl-stock-change-periodic" | "pnl-cogs" | "pnl-opening-closing-stock" | "productwise-profit-loss" | "invoicewise-profit-loss" | "clientwise-profit-loss" | "expense-report" | "detailed-expense-report" | "inventory-report" | "inventory-valuation-fifo" | "day-book" | "cash-flow" | "tax-report";
+                        kind: "sales" | "inventory" | "collections" | "installments" | "outstanding" | "ageing" | "defaulters" | "dealer-sales" | "customer-statement" | "cancellations" | "refunds" | "ndcs" | "transfers" | "possession" | "ledger" | "vendor-ledger" | "cash-book" | "bank-book" | "trial-balance" | "income-statement" | "balance-sheet" | "deal-profitability" | "sales-payment-report" | "product-sales-report" | "sales-by-clients-top-5" | "sales-by-products-top-5" | "sale-order-report" | "invoice-aging-sales" | "detailed-sales-report" | "sales-return-report" | "product-purchase-report" | "purchase-report" | "invoice-aging-purchase" | "purchase-order-report" | "detailed-purchase-report" | "purchase-return-report" | "pnl-cogs-periodic" | "pnl-stock-change-periodic" | "pnl-cogs" | "pnl-opening-closing-stock" | "productwise-profit-loss" | "invoicewise-profit-loss" | "clientwise-profit-loss" | "expense-report" | "detailed-expense-report" | "project-expense-report" | "payee-expense-report" | "outstanding-payables" | "property-buyback-report" | "customer-refund-report" | "payment-voucher-register" | "expense-payment-history" | "inventory-report" | "inventory-valuation-fifo" | "day-book" | "cash-flow" | "tax-report";
                         /** Format: date */
                         from?: string;
                         /** Format: date */
@@ -25022,8 +26676,13 @@ export interface operations {
                         category?: string;
                         /** @enum {string} */
                         method?: "CASH" | "BANK_TRANSFER" | "CHEQUE" | "CARD" | "OTHER";
+                        payeeKey?: string;
                         /** @enum {string} */
-                        expenseStatus?: "ALL" | "POSTED" | "REVERSED";
+                        payeeType?: "CUSTOMER" | "SUPPLIER" | "EMPLOYEE" | "AGENT" | "OTHER";
+                        /** @enum {string} */
+                        paymentStatus?: "DRAFT" | "PENDING" | "PARTIAL" | "PAID" | "REVERSED";
+                        /** @enum {string} */
+                        expenseStatus?: "ALL" | "DRAFT" | "POSTED" | "REVERSED";
                         search?: string;
                         /** @enum {string} */
                         sort?: "asc" | "desc";

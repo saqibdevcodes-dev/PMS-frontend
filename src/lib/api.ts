@@ -48,6 +48,7 @@ export type RequestOptions = {
   signal?: AbortSignal;
   idempotencyKey?: string;
   anonymous?: boolean;
+  responseType?: 'blob';
 };
 export async function api<T = unknown>(
   path: string,
@@ -107,6 +108,7 @@ export async function api<T = unknown>(
     return api<T>(path, options, true);
   }
   if (response.status === 401 && !passwordFailure && !options.anonymous) useAuth.getState().clear();
+  if (response.ok && options.responseType === 'blob') return (await response.blob()) as T;
   return decode<T>(response);
 }
 export function queryString(values: Record<string, unknown>) {

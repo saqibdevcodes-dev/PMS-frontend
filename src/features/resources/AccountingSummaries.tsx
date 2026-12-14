@@ -68,6 +68,23 @@ export function PropertyFinancialSummary({ unitId }: { unitId: string }) {
           />
         </>
       )}
+      {!!asRows(data.buybacks).length && (
+        <>
+          <h4>Property buybacks</h4>
+          <DataTable
+            data={asRows(data.buybacks)}
+            columns={[
+              'reference',
+              'incurredAt',
+              'amount',
+              'paidAmount',
+              'paymentStatus',
+              'completedAt',
+            ]}
+            controls={false}
+          />
+        </>
+      )}
       <h4>Property costs and expenses</h4>
       <Link to={'/expenses?unitId=' + encodeURIComponent(unitId)}>View property expenses</Link>
       <FinancialCards
@@ -178,6 +195,16 @@ export function SupplierStatement({ vendorId }: { vendorId: string }) {
         columns={['reference', 'paidAt', 'amount', 'method', 'purchase', 'status']}
         controls={false}
       />
+      {!!asRows(data.expenses).length && (
+        <>
+          <h4>Supplier expenses</h4>
+          <DataTable
+            data={asRows(data.expenses)}
+            columns={['reference', 'incurredAt', 'category', 'amount', 'paid', 'outstanding']}
+            controls={false}
+          />
+        </>
+      )}
     </div>
   );
 }

@@ -883,8 +883,7 @@ export default function ResourcePage({ slug }: { slug: string }) {
         ((action.operation.method === 'post' &&
           action.operation.path.endsWith('/property-purchases')) ||
           (action.operation.method === 'patch' &&
-            (action.operation.path.endsWith('/property-purchases/{id}') ||
-              action.operation.path.endsWith('/property-purchases/{id}/expenses')))) ? (
+            action.operation.path.endsWith('/property-purchases/{id}'))) ? (
           <PropertyPurchaseWizard
             operation={action.operation}
             record={action.record}

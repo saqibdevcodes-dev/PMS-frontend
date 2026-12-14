@@ -164,11 +164,25 @@ export async function saveFile(url: string, name = 'document.pdf') {
     setTimeout(() => a.remove(), 1000);
     return;
   }
-  const { Filesystem, Directory } = await import('@capacitor/filesystem');
-  const { Share } = await import('@capacitor/share');
   const response = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(60000) });
   if (!response.ok) throw new Error('The download link has expired. Request another download.');
-  const blob = await response.blob();
+  await saveBlob(await response.blob(), name);
+}
+
+export async function saveBlob(blob: Blob, name: string) {
+  if (!mobile) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    return;
+  }
+  const { Filesystem, Directory } = await import('@capacitor/filesystem');
+  const { Share } = await import('@capacitor/share');
   if (blob.size > 50 * 1024 * 1024)
     throw new Error('The document exceeds the native download limit.');
   const data = await new Promise<string>((resolve, reject) => {
