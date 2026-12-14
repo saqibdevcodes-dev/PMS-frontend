@@ -7,7 +7,9 @@ export type ExpenseType = 'GENERAL' | 'PROPERTY';
 export type Category = { name: string; appliesTo: ExpenseType | 'BOTH'; accountId: string | null };
 type Option = { value: string; label: string };
 type NamedAccount = { id: string; name: string };
+export type VoucherCompany = { name: string; address: string; phone: string; email: string };
 export type ExpenseSettings = {
+  company?: VoucherCompany | null;
   categories: Category[];
   recordedCategories: string[];
   cash: NamedAccount | null;
@@ -52,3 +54,23 @@ export function useExpenseOptions(projectId: string, resource: string, enabled: 
         : allPages<Row>(`/projects/${projectId}/${resource}`, signal),
   });
 }
+
+export const specialCategoryKinds = new Map([
+  ['Property Buyback', 'BUYBACK'],
+  ['Customer Refund', 'CUSTOMER_REFUND'],
+  ['Supplier Payment', 'SUPPLIER_PAYMENT'],
+]);
+export const payeeTypes = [
+  { value: 'CUSTOMER', label: 'Customer' },
+  { value: 'SUPPLIER', label: 'Supplier' },
+  { value: 'EMPLOYEE', label: 'Employee' },
+  { value: 'AGENT', label: 'Agent' },
+  { value: 'OTHER', label: 'Other' },
+];
+export const paymentStatuses = [
+  { value: 'PENDING', label: 'Pending' },
+  { value: 'PARTIAL', label: 'Partially paid' },
+  { value: 'PAID', label: 'Paid' },
+  { value: 'DRAFT', label: 'Draft' },
+  { value: 'REVERSED', label: 'Reversed' },
+];

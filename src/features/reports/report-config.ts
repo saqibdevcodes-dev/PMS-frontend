@@ -34,7 +34,17 @@ const reportGroups: Record<string, string[]> = {
     'clientwise-profit-loss',
   ],
   'Recovery reports': ['installments', 'outstanding', 'ageing', 'defaulters'],
-  'Expense reports': ['expense-report', 'detailed-expense-report'],
+  'Expense reports': [
+    'expense-report',
+    'detailed-expense-report',
+    'project-expense-report',
+    'payee-expense-report',
+    'outstanding-payables',
+    'property-buyback-report',
+    'customer-refund-report',
+    'payment-voucher-register',
+    'expense-payment-history',
+  ],
   'Financial statements': ['balance-sheet', 'trial-balance', 'income-statement', 'cash-flow'],
   'Ledgers & books': ['ledger', 'cash-book', 'bank-book'],
   'Other financial reports': [
@@ -80,7 +90,14 @@ const reportLabels: Record<string, string> = {
   'clientwise-profit-loss': 'Profit and Loss by Customer',
   'balance-sheet': 'Balance Sheet',
   'trial-balance': 'Trial Balance',
-  'expense-report': 'Expense Report',
+  'expense-report': 'Expense Summary by Category',
+  'project-expense-report': 'Project-wise Expenses',
+  'payee-expense-report': 'Payee-wise Expenses',
+  'outstanding-payables': 'Outstanding Payables',
+  'property-buyback-report': 'Property Buyback Report',
+  'customer-refund-report': 'Customer Refund Report',
+  'payment-voucher-register': 'Payment Voucher Register',
+  'expense-payment-history': 'Expense Payment History',
   'detailed-expense-report': 'Detailed Expense Report',
   'inventory-report': 'Inventory Report',
   'inventory-valuation-fifo': 'Inventory by Purchase Cost',
@@ -126,6 +143,7 @@ const noDate = new Set([
 ]);
 const optionalDates = new Set([
   'deal-profitability',
+  'outstanding-payables',
   'inventory-valuation-fifo',
   'customer-statement',
   'outstanding',
@@ -160,6 +178,9 @@ const fields: Partial<Record<string, readonly ReportField[]>> = {
       ],
     ]),
   ),
+  'payment-voucher-register': ['method', 'search'],
+  'property-buyback-report': ['customerId', 'unitId', 'expenseStatus'],
+  'customer-refund-report': ['customerId', 'unitId', 'expenseStatus'],
   inventory: ['phase'],
   'inventory-report': ['phase'],
   'customer-statement': ['customerId', 'phase', 'bookingId'],
@@ -252,7 +273,7 @@ export function reportValues(
         values[field] = paymentMethods.some((entry) => entry.value === value) ? value : '';
         break;
       case 'expenseStatus':
-        values[field] = ['ALL', 'POSTED', 'REVERSED'].includes(value) ? value : 'POSTED';
+        values[field] = ['ALL', 'DRAFT', 'POSTED', 'REVERSED'].includes(value) ? value : 'POSTED';
         break;
       case 'phase':
       case 'category':

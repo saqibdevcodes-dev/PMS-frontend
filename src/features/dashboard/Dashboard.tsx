@@ -635,6 +635,7 @@ export default function Dashboard() {
 
       {/* Property Acquisition, Expenses & Resale Profitability Engine */}
       <ProjectLandUse projectId={projectId} />
+      <div className="my-4"></div>
       <PropertyDealProfitability />
 
       {/* Interactive Drilldown Modal */}

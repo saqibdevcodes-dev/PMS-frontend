@@ -266,6 +266,7 @@ export default function Reports() {
                       : field === 'expenseStatus'
                         ? [
                             { value: 'POSTED', label: 'Posted' },
+                            { value: 'DRAFT', label: 'Draft' },
                             { value: 'REVERSED', label: 'Reversed' },
                             { value: 'ALL', label: 'All statuses' },
                           ]
@@ -426,13 +427,25 @@ export default function Reports() {
                       ) : null
                   : undefined
               }
-              renderCell={(column, record) =>
-                column === 'label' &&
-                record.label === 'Down payment' &&
-                Object.hasOwn(record, 'dueDate')
-                  ? installmentLabel(record.label)
-                  : undefined
-              }
+              renderCell={(column, record) => {
+                if (
+                  kind === 'project-expense-report' &&
+                  ['total', 'paid', 'outstanding'].includes(column)
+                )
+                  return (
+                    <Money
+                      value={record[column]}
+                      currency={String(record.currency ?? query.data?.currency ?? 'PKR')}
+                    />
+                  );
+                if (
+                  column === 'label' &&
+                  record.label === 'Down payment' &&
+                  Object.hasOwn(record, 'dueDate')
+                )
+                  return installmentLabel(record.label);
+                return undefined;
+              }}
             />
           )}
         </div>
