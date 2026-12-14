@@ -122,20 +122,16 @@ function PurchaseEditor({
   const vendorId = sellerChoice ?? String(project.data?.defaultSellerId ?? '');
   const [price, setPrice] = useState(() => (record?.price != null ? String(record.price) : ''));
   const initialDealerId = record ? String(record.dealerId ?? (record.dealer as Row)?.id ?? '') : '';
-  const initialBrokerage = record?.brokerage != null ? String(record.brokerage) : '0';
-  const [brokerage, setBrokerage] = useState(initialBrokerage);
-  const [taxes, setTaxes] = useState(() => (record?.taxes != null ? String(record.taxes) : '0'));
-  const [legalFees, setLegalFees] = useState(() =>
-    record?.legalFees != null ? String(record.legalFees) : '0',
-  );
-
   // Inline Quick-Add States (No awkward second modal!)
   const [showQuickAddSeller, setShowQuickAddSeller] = useState(false);
   const [newSellerName, setNewSellerName] = useState('');
   const [newSellerPhone, setNewSellerPhone] = useState('');
 
   const [notes, setNotes] = useState(() => (record?.notes ? String(record.notes) : ''));
-  const legacyCost = exactMoney(record?.otherCosts);
+  const legacyCost = exactMoney(record?.otherCosts)
+    .plus(exactMoney(record?.taxes))
+    .plus(exactMoney(record?.legalFees))
+    .plus(exactMoney(record?.brokerage));
 
   // Fetch Vendors
   const vendorsQuery = useQuery({
@@ -173,14 +169,7 @@ function PurchaseEditor({
   });
 
   const numPrice = exactMoney(price);
-  const numBrokerage = exactMoney(brokerage);
-  const numTaxes = exactMoney(taxes);
-  const numLegal = exactMoney(legalFees);
-  const totalAcquisitionCost = numPrice
-    .plus(numBrokerage)
-    .plus(numTaxes)
-    .plus(numLegal)
-    .plus(legacyCost);
+  const totalAcquisitionCost = numPrice.plus(legacyCost);
   const currentDraft = JSON.stringify({
     newProperty,
     title,
@@ -189,9 +178,6 @@ function PurchaseEditor({
     purchaseDate,
     sellerChoice,
     price,
-    brokerage,
-    taxes,
-    legalFees,
     notes,
     newSellerName,
     newSellerPhone,
@@ -210,10 +196,7 @@ function PurchaseEditor({
     purchaseDate &&
     vendorId &&
     numPrice.isFinite() &&
-    numPrice.gt(0) &&
-    numBrokerage.gte(0) &&
-    numTaxes.gte(0) &&
-    numLegal.gte(0),
+    numPrice.gt(0),
   );
 
   const submitMutation = useMutation({
@@ -227,9 +210,6 @@ function PurchaseEditor({
         location: location.trim(),
         purchaseDate,
         price: moneyPayload(numPrice),
-        brokerage: moneyPayload(numBrokerage),
-        taxes: moneyPayload(numTaxes),
-        legalFees: moneyPayload(numLegal),
         fileReference: fileReference.trim(),
         notes: notes.trim(),
       };
@@ -549,61 +529,6 @@ function PurchaseEditor({
                 {t('Amount owed to the seller when you post the purchase.')}
               </span>
             </div>
-
-            <div className="pw-form-group">
-              <label className="pw-label" htmlFor="purchase-brokerage">
-                {t('Dealer commission')} ({currency})
-              </label>
-              <MoneyInput
-                id="purchase-brokerage"
-                disabled={isEdit && exactMoney(record?.brokerage).gt(0)}
-                className="pw-input"
-                value={brokerage}
-                onValueChange={setBrokerage}
-              />
-              <small>
-                {t('Enter the dealer commission for this purchase and note the dealer’s name.')}
-              </small>
-            </div>
-
-            {/* Direct Taxes & Legal Fees */}
-            <div className="pw-grid-2">
-              <div className="pw-form-group">
-                <label className="pw-label" htmlFor="purchase-taxes">
-                  <span>
-                    {t('Non-recoverable Taxes / Stamp Duty')} ({currency})
-                  </span>
-                </label>
-                <MoneyInput
-                  min="0"
-                  step="any"
-                  className="pw-input"
-                  placeholder="0.00"
-                  id="purchase-taxes"
-                  disabled={isEdit && exactMoney(record?.taxes).gt(0)}
-                  value={taxes}
-                  onValueChange={setTaxes}
-                />
-              </div>
-
-              <div className="pw-form-group">
-                <label className="pw-label" htmlFor="purchase-legalFees">
-                  <span>
-                    {t('Legal & Documentation Fees')} ({currency})
-                  </span>
-                </label>
-                <MoneyInput
-                  min="0"
-                  step="any"
-                  className="pw-input"
-                  placeholder="0.00"
-                  id="purchase-legalFees"
-                  disabled={isEdit && exactMoney(record?.legalFees).gt(0)}
-                  value={legalFees}
-                  onValueChange={setLegalFees}
-                />
-              </div>
-            </div>
           </div>
         )}
 
@@ -638,7 +563,9 @@ function PurchaseEditor({
               <div>
                 <div className="pw-grand-label">{t('Total Property Investment')}</div>
                 <div className="pw-grand-sub">
-                  {t('Purchase price + taxes, fees, commission and other property costs')}
+                  {legacyCost.gt(0)
+                    ? t('Purchase price and historical direct costs')
+                    : t('Purchase price')}
                 </div>
               </div>
               <div className="pw-grand-amount">

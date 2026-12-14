@@ -62,10 +62,17 @@ function setup(canPost = true) {
                   },
                 ])
               : init?.method === 'POST'
-                ? { id: 'posted' }
+                ? { expense: { id: 'posted' }, voucher: null }
                 : {
                     ...list([]),
-                    summary: { total: '0.00', property: '0.00', general: '0.00', today: '0.00' },
+                    summary: {
+                      total: '0.00',
+                      paid: '0.00',
+                      outstanding: '0.00',
+                      operating: '0.00',
+                      buybacks: '0.00',
+                      refunds: '0.00',
+                    },
                   };
     return new Response(JSON.stringify({ success: true, data }));
   });
@@ -91,9 +98,14 @@ it('posts Rs. 200 cash for refreshments without a property or supplier', async (
   const fetcher = setup();
   fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
   const sheet = within(await screen.findByRole('dialog', { name: 'Add expense' }));
-  expect(sheet.queryByRole('combobox', { name: 'Property' })).toBeNull();
+  expect(sheet.getByRole('combobox', { name: 'Associated property' }).textContent).toContain(
+    'No property',
+  );
   await select(sheet.getByRole('combobox', { name: 'Category' }), 'Food & Refreshments');
-  fireEvent.change(sheet.getByLabelText(/^Amount/), { target: { value: '200' } });
+  fireEvent.change(sheet.getByLabelText('Total amount'), { target: { value: '200' } });
+  fireEvent.change(sheet.getByLabelText('Expense title'), { target: { value: 'Staff tea' } });
+  fireEvent.change(sheet.getByLabelText('Payee name'), { target: { value: 'Tea shop' } });
+  await select(sheet.getByRole('combobox', { name: 'Payment' }), 'Pay in full');
   fireEvent.change(sheet.getByLabelText('Description'), { target: { value: 'Staff tea' } });
   const submit = sheet.getByRole('button', { name: 'Post expense' }) as HTMLButtonElement;
   await waitFor(() => expect(submit.disabled).toBe(false));
@@ -103,11 +115,11 @@ it('posts Rs. 200 cash for refreshments without a property or supplier', async (
     expect(call?.[0]).toContain('/projects/' + project + '/expenses');
     expect(new Headers(call?.[1]?.headers).has('Idempotency-Key')).toBe(true);
     expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({
-      expenseType: 'GENERAL',
-      unitId: null,
-      vendorId: null,
+      kind: 'OPERATING',
       amount: '200.00',
-      paymentAccountId: cash,
+      payeeType: 'OTHER',
+      payeeName: 'Tea shop',
+      initialPayment: { amount: '200.00', paymentAccountId: cash },
     });
   });
 });
@@ -116,12 +128,11 @@ it('clears the selected property when the project changes', async () => {
   setup();
   fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
   const sheet = within(await screen.findByRole('dialog', { name: 'Add expense' }));
-  await select(sheet.getByRole('combobox', { name: 'Expense type' }), 'Property expense');
-  await select(sheet.getByRole('combobox', { name: 'Property' }), 'A-101');
+  await select(sheet.getByRole('combobox', { name: 'Associated property' }), 'A-101');
   await select(sheet.getByRole('combobox', { name: 'Project' }), 'Second project');
   await waitFor(() =>
-    expect(sheet.getByRole('combobox', { name: 'Property' }).textContent).toContain(
-      'Choose a property',
+    expect(sheet.getByRole('combobox', { name: 'Associated property' }).textContent).toContain(
+      'No property',
     ),
   );
   expect((sheet.getByRole('button', { name: 'Post expense' }) as HTMLButtonElement).disabled).toBe(
@@ -132,11 +143,8 @@ it('clears the selected property when the project changes', async () => {
 it('keeps historical purchase expenses read-only for a finance viewer', async () => {
   const fetcher = setup(false);
   expect(screen.queryByRole('button', { name: 'Add expense' })).toBeNull();
-  await select(
-    screen.getByRole('combobox', { name: 'Expense view' }),
-    'Historical purchase expenses',
-  );
-  fireEvent.click(await screen.findByRole('button', { name: 'View' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Historical costs' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'View details' }));
   const sheet = within(await screen.findByRole('dialog', { name: 'PUR-101' }));
   expect(sheet.getByText('Saved paint')).toBeDefined();
   expect(sheet.queryByRole('button', { name: /Save|Reverse|Post/ })).toBeNull();
