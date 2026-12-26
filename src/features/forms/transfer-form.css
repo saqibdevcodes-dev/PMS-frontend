@@ -1,0 +1,144 @@
+.transfer-form-scroll {
+  overflow-x: auto;
+  padding: 20px;
+  background: var(--subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.transfer-paper {
+  --transfer-unit: 1px;
+  position: relative;
+  isolation: isolate;
+  width: calc(var(--transfer-unit) * 614.5);
+  height: calc(var(--transfer-unit) * 794.5);
+  margin: 0 auto;
+  background: white;
+  color: #231f20;
+  font-family: Arial, sans-serif;
+  box-shadow: 0 3px 16px #0002;
+}
+.transfer-layout,
+.transfer-input-guides {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+.transfer-field,
+.transfer-project-logo,
+.transfer-project-heading,
+.transfer-watermark,
+.transfer-declaration-project {
+  position: absolute;
+}
+.transfer-project-logo {
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.transfer-project-logo .project-logo,
+.transfer-watermark .project-logo {
+  width: 100%;
+  height: 100%;
+  justify-content: center;
+}
+.transfer-project-heading {
+  z-index: 2;
+  font-size: calc(var(--transfer-unit) * 24);
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.transfer-watermark {
+  opacity: 0.1;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+.transfer-field {
+  z-index: 3;
+}
+.transfer-paper .transfer-field input {
+  width: 100%;
+  height: 100%;
+  padding: 0 1px;
+  margin: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  color: #171717;
+  background: #d8eefa80;
+  font:
+    11px/15px Arial,
+    sans-serif;
+  box-shadow: none;
+}
+.transfer-paper .transfer-field input:focus {
+  outline: 1px solid #1976b9;
+  background: #e9f6ff;
+}
+.transfer-paper .transfer-field input[readonly] {
+  background: transparent;
+}
+.transfer-print-value {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.transfer-declaration-project {
+  z-index: 2;
+}
+.transfer-declaration-project .transfer-print-value {
+  opacity: 1;
+}
+.transfer-project-heading .transfer-print-value {
+  opacity: 1;
+}
+@media print {
+  body.print-transfer-form-active * {
+    visibility: hidden !important;
+  }
+  body.print-transfer-form-active .transfer-paper,
+  body.print-transfer-form-active .transfer-paper * {
+    visibility: visible !important;
+  }
+  body.print-transfer-form-active .transfer-form-page > :not(.transfer-form-scroll) {
+    display: none !important;
+  }
+  body.print-transfer-form-active .transfer-form-page,
+  body.print-transfer-form-active .transfer-form-scroll {
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    overflow: visible !important;
+  }
+  body.print-transfer-form-active .transfer-paper {
+    --transfer-unit: 1pt;
+    position: absolute;
+    inset: 0 auto auto 0;
+    margin: 0;
+    box-shadow: none;
+    break-inside: avoid;
+  }
+  body.print-transfer-form-active .transfer-field input {
+    display: none !important;
+  }
+  body.print-transfer-form-active .transfer-input-guides {
+    display: none !important;
+  }
+  body.print-transfer-form-active .transfer-print-value {
+    opacity: 1;
+  }
+}

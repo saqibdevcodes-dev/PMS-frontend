@@ -1,0 +1,110 @@
+﻿.expense-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 12px;
+  margin-block: 0 16px;
+}
+.expense-total {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+}
+.expense-total span,
+.expense-detail dt {
+  color: var(--muted);
+}
+.expense-total strong {
+  font-size: 1.25rem;
+}
+.expense-toolbar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  align-items: end;
+  padding: 12px;
+  gap: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.expense-export {
+  display: flex;
+  align-items: end;
+  gap: 6px;
+}
+.expense-export > :first-child {
+  min-width: 78px;
+}
+.expense-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.expense-full {
+  grid-column: 1 / -1;
+}
+.expense-sheet,
+.expense-category-list,
+.expense-category {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.expense-category {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+.expense-category > button {
+  justify-content: flex-start;
+}
+.expense-detail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.expense-detail dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.expense-history-note {
+  padding-inline: 12px;
+}
+.expense-history-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+
+.expense-tabs,
+.expense-row-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.expense-tabs {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.expense-allocation {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.expense-sale-history {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+}
+.expense-sale-history ul {
+  margin-block: 6px 0;
+  padding-inline-start: 20px;
+}

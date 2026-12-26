@@ -1,0 +1,275 @@
+.workflow-panel {
+  padding: clamp(16px, 2vw, 28px);
+  margin-block: 18px;
+}
+.workflow-page,
+.workflow-grid,
+.number-rule,
+.workflow-page .form-field {
+  min-width: 0;
+}
+.workflow-grid,
+.permissions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+  border: 0;
+  padding: 0;
+  margin: 14px 0;
+  align-items: end;
+}
+.workflow-grid select,
+.workflow-grid input,
+.number-rule input,
+.workflow-page select,
+.workflow-page textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 10px;
+  font: inherit;
+}
+.workflow-wide {
+  grid-column: 1/-1;
+}
+.number-rule {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 0.7fr 1fr auto;
+  gap: 12px;
+  align-items: end;
+  border-top: 1px solid var(--border);
+  padding-block: 14px;
+}
+.workflow-actions,
+.permissions-grid label,
+.letter-history,
+.nominee-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.permissions-grid label {
+  font-size: 13px;
+  cursor: pointer;
+}
+.permissions-grid input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+}
+.workflow-actions {
+  margin-block: 12px;
+}
+.nominee-row,
+.letter-history {
+  justify-content: space-between;
+  padding: 14px 0;
+  border-block-start: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.inventory-chart-line {
+  display: grid;
+  grid-template-columns: 7em 1fr 3em;
+  gap: 16px;
+  align-items: center;
+  text-transform: capitalize;
+  margin: 10px 0;
+  font-size: 13px;
+}
+.inventory-chart-line meter {
+  width: 100%;
+  height: 18px;
+}
+.inventory-chart-line strong {
+  text-align: end;
+}
+.workflow-paper {
+  box-sizing: border-box;
+  background: white;
+  color: #162432;
+  border: 1px solid #d6dde3;
+  margin: 20px auto;
+  padding: clamp(14px, 4vw, 56px);
+  font:
+    14px/1.55 Arial,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.workflow-paper :is(h2, h3, h4, p, td, th, dd, dt, span) {
+  color: inherit;
+}
+.notice-paper {
+  max-width: 210mm;
+}
+.workflow-paper h2 {
+  font-weight: 700;
+  font-size: 19px;
+  line-height: 1.3;
+}
+.notice-paper header,
+.letter-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+.notice-paper header {
+  justify-content: center;
+  min-height: 25mm;
+  margin-bottom: 6mm;
+  border-bottom: 1px solid #d6dde3;
+}
+.notice-paper header:empty {
+  border: 0;
+}
+.notice-paper .project-logo,
+.notice-paper .photo-frame,
+.notice-paper img {
+  display: block;
+  width: 21mm;
+  height: 21mm;
+  object-fit: contain;
+}
+.notice-paper p {
+  white-space: pre-line;
+  margin: 14px 0;
+}
+.notice-paper h3 {
+  font:
+    bold 16px/1.35 Arial,
+    sans-serif;
+  margin: 20px 0;
+}
+.notice-paper footer {
+  margin-top: 36px;
+  border-top: 1px solid #d6dde3;
+  padding-top: 12px;
+  break-inside: avoid;
+}
+.workflow-paper table {
+  width: 100%;
+  font: inherit;
+  font-size: 12px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+.workflow-paper tr {
+  break-inside: avoid;
+}
+.workflow-paper table :is(th, td) {
+  white-space: normal;
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 5px;
+  border: 1px solid #a1aab3;
+  text-align: left;
+  font-size: inherit;
+  height: auto;
+  background: white;
+}
+.workflow-paper table th {
+  background: #f1f4f6;
+}
+.workflow-paper table :is(td, th):last-child,
+.plot-paper table :is(td, th):nth-child(n + 5) {
+  text-align: right;
+}
+.statement-scroll {
+  overflow: auto;
+}
+.plot-paper {
+  min-width: 1100px;
+  padding: 24px;
+}
+.plot-paper dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 32px;
+  margin: 16px 0;
+}
+.plot-paper dl div {
+  display: flex;
+  gap: 12px;
+}
+.plot-paper dt {
+  font-weight: bold;
+  min-width: 85px;
+}
+.plot-paper dd {
+  margin: 0;
+}
+.plot-paper table thead th {
+  background: #f2d45d;
+}
+.possession-header:not(:has(.project-logo)) {
+  grid-template-columns: 1fr;
+  text-align: center;
+}
+@media (max-width: 680px) {
+  .number-rule {
+    grid-template-columns: 1fr 1fr;
+  }
+  .notice-paper table {
+    font-size: 10px;
+    table-layout: fixed;
+  }
+  .notice-paper table :is(td, th) {
+    padding: 3px;
+  }
+}
+@page statement-sheet {
+  size: A4 landscape;
+  margin: 10mm;
+}
+@page notice-sheet {
+  size: A4 portrait;
+  margin: 15mm;
+}
+@media print {
+  body.print-workflow
+    :is(.sidebar, .topbar, .workflow-page > :not(.notice-paper, .statement-scroll)) {
+    display: none !important;
+  }
+  body.print-workflow :is(.workflow-page, .statement-scroll, .workflow-paper) {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    print-color-adjust: exact;
+  }
+  body.print-workflow:has(.plot-paper),
+  body.print-workflow .plot-paper {
+    page: statement-sheet;
+  }
+  body.print-workflow:has(.notice-paper),
+  body.print-workflow .notice-paper {
+    page: notice-sheet;
+  }
+  body.print-workflow .workflow-paper table {
+    font-size: 10pt !important;
+    table-layout: auto !important;
+  }
+  body.print-workflow .plot-paper table {
+    font-size: 8pt !important;
+  }
+  body.print-workflow .plot-paper table :is(td, th) {
+    padding: 3px !important;
+  }
+  body.print-workflow .workflow-paper thead {
+    display: table-header-group;
+  }
+  body.print-workflow .notice-paper {
+    font-size: 11pt;
+    line-height: 1.4;
+  }
+}

@@ -1,0 +1,214 @@
+.possession-form-page {
+  min-width: 0;
+}
+.possession-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  margin-top: 20px;
+  padding-bottom: 16px;
+}
+.possession-paper {
+  box-sizing: border-box;
+  width: 297mm;
+  min-height: 210mm;
+  padding: 10mm 14mm 18mm;
+  background: #fff;
+  color: #000;
+  font:
+    12.5pt/1.35 Arial,
+    sans-serif;
+  box-shadow: 0 1px 6px #0002;
+  overflow-wrap: anywhere;
+}
+.possession-paper p,
+.possession-paper h1 {
+  margin: 0;
+  font: inherit;
+}
+.possession-header {
+  display: grid;
+  grid-template-columns: 42mm 1fr;
+  gap: 16mm;
+  align-items: center;
+  min-height: 42mm;
+}
+.possession-header > .project-logo {
+  width: 40mm;
+  height: 40mm;
+}
+.possession-header .project-logo-image,
+.possession-header .photo-frame,
+.possession-header img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.possession-header h1 {
+  font-size: 16pt;
+  font-weight: bold;
+}
+.possession-header .possession-project-name {
+  margin-top: 3mm;
+}
+.possession-date {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 3mm;
+}
+.possession-date label {
+  width: 72mm;
+}
+.possession-paper label {
+  display: flex;
+  gap: 3mm;
+  align-items: baseline;
+  min-width: 0;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
+.possession-entry {
+  flex: 1;
+  min-width: 0;
+}
+.possession-paper .possession-entry input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: 19pt;
+  padding: 0 2pt;
+  border: 0;
+  border-bottom: 0.5pt solid #92a8bd;
+  border-radius: 0;
+  background: #eaf4ff;
+  color: #000;
+  font: inherit;
+  box-shadow: none;
+}
+.possession-paper .possession-entry input:focus {
+  outline: 1px solid #1976b9;
+}
+.possession-paper .possession-entry input::placeholder {
+  font-size: 10pt;
+  color: #526b83;
+}
+.possession-print-value {
+  display: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.possession-paper .possession-intro {
+  margin: 3mm 0 9mm;
+}
+.possession-intro .possession-entry {
+  display: inline-block;
+  width: 25mm;
+  vertical-align: baseline;
+}
+.possession-member-box {
+  display: grid;
+  grid-template-columns: 70% 30%;
+  border: 1pt solid #000;
+}
+.possession-member-main {
+  padding: 2mm 4mm;
+  border-right: 1pt solid #000;
+}
+.possession-member-heading {
+  display: grid;
+  grid-template-columns: 42% 58%;
+  align-items: baseline;
+  margin-bottom: 5mm;
+}
+.possession-member-main > label {
+  margin-top: 3mm;
+}
+.possession-plot {
+  padding: 2mm 3mm;
+}
+.possession-plot .possession-payment {
+  display: block;
+  margin-top: 5mm;
+}
+.possession-plot .possession-payment .possession-entry {
+  display: block;
+}
+.possession-attorney-box {
+  border: 1pt solid #000;
+  padding: 2mm;
+  margin-top: 5mm;
+  min-height: 33mm;
+}
+.possession-attorney-choice {
+  justify-content: center;
+  margin-bottom: 3mm !important;
+}
+.possession-paper .possession-attorney-choice select {
+  width: 25mm;
+  min-height: 0;
+  height: 19pt;
+  padding: 0 2pt;
+  color: #000;
+  background: #eaf4ff;
+  font: inherit;
+  border: 0;
+  border-bottom: 0.5pt solid #92a8bd;
+  border-radius: 0;
+}
+.possession-attorney-details > label {
+  max-width: 185mm;
+}
+.possession-attorney-contact {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4mm;
+  margin-top: 3mm;
+  max-width: 185mm;
+}
+.possession-office {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 48mm;
+  margin-top: 8mm;
+}
+@media print {
+  body.print-possession-active * {
+    visibility: hidden !important;
+  }
+  body.print-possession-active .possession-paper,
+  body.print-possession-active .possession-paper * {
+    visibility: visible !important;
+  }
+  body.print-possession-active .possession-form-page > :not(.possession-scroll) {
+    display: none !important;
+  }
+  body.print-possession-active .possession-form-page,
+  body.print-possession-active .possession-scroll {
+    position: static !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+  }
+  body.print-possession-active .possession-paper {
+    position: absolute;
+    left: 0;
+    top: 0;
+    margin: 0;
+    box-shadow: none;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  body.print-possession-active .possession-entry input,
+  body.print-possession-active .possession-attorney-choice select {
+    display: none !important;
+  }
+  body.print-possession-active .possession-print-value {
+    display: inline;
+  }
+  body.print-possession-active .possession-intro .possession-entry {
+    width: auto;
+  }
+}
