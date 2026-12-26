@@ -44,10 +44,9 @@ describe('report configuration', () => {
       timezone,
       now,
     );
-    expect(requestFilters(first)).toEqual({ kind: sales.kind, from: '2026-11-08', phase: 'A' });
+    expect(requestFilters(first)).toEqual({ kind: sales.kind, from: '2026-11-08' });
     expect(requestFilters(switchReport(sales, definition('inventory'), first, timezone))).toEqual({
       kind: 'inventory',
-      phase: 'A',
     });
     const cleared = reportValues(sales, new URLSearchParams('from=&to='), timezone, now);
     expect(requestFilters(cleared)).toEqual({ kind: sales.kind });

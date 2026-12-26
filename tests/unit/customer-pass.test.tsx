@@ -17,8 +17,7 @@ it('prints the linked project, official code and matching QR destination', () =>
   };
   const url = verificationLink('https://example.test', { customer: customer.reference });
   render(<CustomerPassCard customer={customer} verificationUrl={url} />);
-  expect(screen.getAllByText('Garden Homes').length).toBeGreaterThan(0);
-  expect(screen.getByText('Project: Garden Homes')).toBeDefined();
+  expect(screen.getByText('Garden Homes')).toBeDefined();
   expect(screen.getByText('CUS-00000123')).toBeDefined();
   expect(screen.getByText('Authorized Property Owner')).toBeDefined();
   expect(screen.getByLabelText(`QR Code for ${url}`)).toBeDefined();

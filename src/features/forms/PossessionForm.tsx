@@ -1,5 +1,4 @@
-import { useLocation } from 'react-router-dom';
-import { api } from '../../lib/api';
+import { useLetterRecord, useSaveLetter, type SavedLetter } from '../documents/use-letter-record';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Printer } from 'lucide-react';
@@ -18,16 +17,23 @@ import './possession-form.css';
 export default function PossessionForm() {
   useLocale();
   const projectId = usePreferences((state) => state.projectId);
-  return <PossessionEditor key={projectId} projectId={projectId} />;
+  const letter = useLetterRecord(projectId);
+  if (letter.requested && letter.isPending) return <p role="status">Loading letter...</p>;
+  if (letter.requested && letter.error)
+    return <ErrorState error={letter.error} retry={() => void letter.refetch()} />;
+  return (
+    <PossessionEditor
+      key={projectId + (letter.data?.id ?? '')}
+      projectId={projectId}
+      initial={letter.data}
+    />
+  );
 }
 
-function PossessionEditor({ projectId }: { projectId: string }) {
+function PossessionEditor({ projectId, initial }: { projectId: string; initial?: SavedLetter }) {
   const permitted = can('bookings.read') || can('documents.manage');
-  const location = useLocation();
-  const saved =
-    location.state?.projectId === projectId && can('documents.manage')
-      ? location.state.saved
-      : undefined;
+  const saved = initial?.content;
+  const saveLetter = useSaveLetter(projectId, 'Possession', initial);
   const project = useProjectBranding(projectId, permitted);
   const [values, setValues] = useState<Record<string, string>>(
     saved?.values ?? {
@@ -63,17 +69,14 @@ function PossessionEditor({ projectId }: { projectId: string }) {
       <span className="possession-print-value">{values[key] || '\u00a0'}</span>
     </span>
   );
-  const print = async () => {
+  const print = async (shouldPrint = true) => {
     if (!project.data || project.isFetching || printing) return;
     setPrinting(true);
     try {
-      await api('/projects/' + projectId + '/letters', {
-        method: 'POST',
-        body: { kind: 'Possession', values, hasAttorney },
-      });
-      toast.success('Letter saved to history');
+      await saveLetter({ values, hasAttorney });
+      toast.success(shouldPrint ? 'Letter ready to print' : 'Letter saved');
       setDirty(false);
-      await printSection('print-possession-active');
+      if (shouldPrint) await printSection('print-possession-active');
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
@@ -93,6 +96,13 @@ function PossessionEditor({ projectId }: { projectId: string }) {
                 <ArrowLeft size={15} />
                 {t('Dashboard')}
               </Link>
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => void print(false)}
+              disabled={!project.data || project.isFetching || printing}
+            >
+              {t(initial ? 'Save changes' : 'Save letter')}
             </Button>
             <Button
               onClick={() => void print()}

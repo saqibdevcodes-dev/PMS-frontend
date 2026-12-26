@@ -194,8 +194,8 @@ export default function PropertyLifecycleHub() {
     let soldCount = 0;
 
     for (const d of deals) {
-      if (d.dealStatus === 'DRAFT') draftCount++;
-      else if (d.dealStatus === 'AVAILABLE') listedCount++;
+      if (d.status === 'DRAFT') draftCount++;
+      if (d.dealStatus === 'AVAILABLE') listedCount++;
       else if (d.dealStatus === 'UNLISTED') unlistedCount++;
       else if (d.dealStatus === 'BOOKED') bookedCount++;
       else if (d.dealStatus === 'SOLD') soldCount++;
@@ -209,7 +209,7 @@ export default function PropertyLifecycleHub() {
     return deals.filter((d) => {
       // Tab filter
       if (activeTab === 'UNLISTED' && d.dealStatus !== 'UNLISTED') return false;
-      if (activeTab === 'DRAFT' && d.dealStatus !== 'DRAFT') return false;
+      if (activeTab === 'DRAFT' && d.status !== 'DRAFT') return false;
       if (activeTab === 'LISTED' && d.dealStatus !== 'AVAILABLE') return false;
       if (activeTab === 'BOOKED' && d.dealStatus !== 'BOOKED') return false;
       if (activeTab === 'SOLD' && d.dealStatus !== 'SOLD') return false;
@@ -240,11 +240,7 @@ export default function PropertyLifecycleHub() {
       toast.success('Property listed for sale.');
       setListingDeal(null);
       setAskingPriceInput('');
-      queryClient.invalidateQueries({ queryKey: ['deal-profitability'] });
-      queryClient.invalidateQueries({ queryKey: ['inventory'] });
-      queryClient.invalidateQueries({ queryKey: ['units'] });
-      queryClient.invalidateQueries({ queryKey: ['relation'] });
-      queryClient.invalidateQueries({ queryKey: ['resource'] });
+      void queryClient.invalidateQueries();
     },
     onError: (err: unknown) => {
       const msg = err instanceof ApiError ? err.message : 'Failed to list property for sale';
@@ -292,9 +288,7 @@ export default function PropertyLifecycleHub() {
       toast.error(msg);
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: ['deal-profitability', projectId] });
-      void queryClient.invalidateQueries({ queryKey: ['property-purchases', projectId] });
-      void queryClient.invalidateQueries({ queryKey: ['resource'] });
+      void queryClient.invalidateQueries();
     },
   });
 
@@ -642,7 +636,7 @@ export default function PropertyLifecycleHub() {
                 </thead>
                 <tbody>
                   {filteredDeals.map((deal) => {
-                    const isDraft = deal.dealStatus === 'DRAFT';
+                    const isDraft = deal.status === 'DRAFT';
                     const isAvailable = deal.dealStatus === 'AVAILABLE';
                     const isUnlisted = deal.dealStatus === 'UNLISTED';
                     const isSold = deal.dealStatus === 'SOLD';
@@ -685,7 +679,7 @@ export default function PropertyLifecycleHub() {
                         </th>
                         <td>
                           <div className="lc-cell-stack">
-                            <span className={`deal-stage-pill ${stageClass}`}>{t(stageLabel)}</span>
+                            {deal.unit ? <Badge value={deal.unit.status} /> : <span className={`deal-stage-pill ${stageClass}`}>{t(stageLabel)}</span>}
                             <span className="lc-secondary">
                               {isDraft ? t('Costs not finalized') : t('Investment finalized')}
                             </span>
@@ -809,7 +803,7 @@ export default function PropertyLifecycleHub() {
                                       {t('Book property')}
                                     </Button>
                                   )}
-                                <Button
+                                {deal.status === 'POSTED' && <Button
                                   size="small"
                                   variant={deal.unit?.id ? 'secondary' : 'primary'}
                                   disabled={!can('inventory.create')}
@@ -820,7 +814,7 @@ export default function PropertyLifecycleHub() {
                                 >
                                   <Tag size={13} />
                                   {t('Set demand price')}
-                                </Button>
+                                </Button>}
                               </>
                             )}
                             {deal.buyer?.bookingId && (

@@ -147,7 +147,7 @@ export default function Reports() {
     <>
       <PageHeading
         eyebrow={t('Insights & analysis')}
-        title={kind === 'customer-statement' ? t('Customer account statement') : t('Reports')}
+        title={kind === 'customer-statement' ? t('Customer Ledger') : t('Reports')}
         description={
           kind === 'customer-statement'
             ? t('A clear view of property bookings, verified payments and remaining balances.')
@@ -237,7 +237,6 @@ export default function Reports() {
             )
             .map((field) => {
               const labels = {
-                phase: 'Phase',
                 unitId: 'Property',
                 expenseType: 'Expense type',
                 category: 'Category',
@@ -286,13 +285,11 @@ export default function Reports() {
                   </label>
                   {options ? (
                     <Select id={id} value={draft[field]} onChange={update} options={options} />
-                  ) : field === 'phase' || field === 'search' ? (
+                  ) : field === 'search' ? (
                     <input
                       id={id}
-                      placeholder={
-                        field === 'phase' ? t('All phases') : t('Reference, description or payee')
-                      }
-                      maxLength={field === 'phase' ? 100 : 200}
+                      placeholder={t('Reference, description or payee')}
+                      maxLength={200}
                       value={draft[field] ?? ''}
                       onChange={(event) => update(event.target.value)}
                     />

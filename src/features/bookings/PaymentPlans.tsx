@@ -194,7 +194,7 @@ function PaymentPlanWorkspace() {
                 <div>
                   <dt>
                     <CircleCheck size={16} />
-                    {t('Verified payments')}
+                    {t('Payments Received')}
                   </dt>
                   <dd>
                     <Money value={position.collected} />

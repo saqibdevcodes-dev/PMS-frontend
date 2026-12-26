@@ -144,7 +144,7 @@ export const resources: Resource[] = [
   },
   {
     slug: 'collections',
-    label: 'Payments received',
+    label: 'Payments Received',
     singular: 'payment',
     api: 'payments',
     icon: CreditCard,

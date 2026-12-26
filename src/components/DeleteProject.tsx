@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
+import { AlertTriangle, ShieldCheck } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { t } from '../lib/i18n';
 import { row, type Row } from '../lib/types';
 import { usePreferences } from '../stores/preferences';
 import { can } from '../stores/auth';
-import { Button, ErrorState, Modal } from './ui';
+import { Button, ErrorState, Modal, Skeleton } from './ui';
+import './delete-project.css';
 
 export function DeleteProject({
   projectId,
@@ -22,7 +24,7 @@ export function DeleteProject({
         {t('Delete project')}
       </Button>
       {open && (
-        <DeleteConfirmation
+        <DeleteProjectDialog
           projectId={projectId}
           onClose={() => setOpen(false)}
           onDeleted={onDeleted}
@@ -32,7 +34,7 @@ export function DeleteProject({
   );
 }
 
-function DeleteConfirmation({
+export function DeleteProjectDialog({
   projectId,
   onClose,
   onDeleted,
@@ -79,38 +81,71 @@ function DeleteConfirmation({
     <Modal
       open
       title="Delete project"
+      className="project-delete-modal"
       description="This action permanently removes the project and all properties within it."
       beforeClose={() => !deletion.isPending}
       onOpenChange={(value) => !value && onClose()}
     >
       <form
-        className="modal-body"
+        className="modal-body project-delete-form"
         onSubmit={(event) => {
           event.preventDefault();
-          if (confirmed && password && project.data) deletion.mutate();
+          if (
+            confirmed &&
+            password &&
+            project.data &&
+            !project.isFetching &&
+            !project.isError &&
+            !deletion.isPending
+          )
+            deletion.mutate();
         }}
       >
-        <p>
-          <strong>{String(project.data?.name ?? '')}</strong>
-        </p>
-        <p>{t('All {count} properties in this project will be permanently deleted.', { count })}</p>
-        <p className="muted">
-          {t(
-            'Projects with financial or confirmed ownership history cannot be permanently deleted.',
-          )}
+        {project.isLoading ? (
+          <Skeleton rows={2} />
+        ) : (
+          project.data && (
+            <section className="project-delete-impact" aria-label={t('Delete project')}>
+              <AlertTriangle size={20} aria-hidden="true" />
+              <div>
+                <h3>{String(project.data?.name ?? '')}</h3>
+                <p className="project-delete-property-count">
+                  {t('All {count} properties in this project will be permanently deleted.', {
+                    count,
+                  })}
+                </p>
+                <p>
+                  {t(
+                    'Associated customers, documents, draft bookings and project settings will also be removed.',
+                  )}
+                </p>
+                <strong className="project-delete-warning">
+                  {t('Warning: This action cannot be undone')}
+                </strong>
+              </div>
+            </section>
+          )
+        )}
+        <p className="project-delete-protection">
+          <ShieldCheck size={16} aria-hidden="true" />
+          <span>
+            {t(
+              'Projects with financial or confirmed ownership history cannot be permanently deleted.',
+            )}
+          </span>
         </p>
         {project.isError && (
           <ErrorState error={project.error} retry={() => void project.refetch()} />
         )}
         {deletion.isError && <ErrorState error={deletion.error} />}
-        <label>
+        <label className="project-delete-acknowledgement">
           <input
             type="checkbox"
             checked={confirmed}
-            disabled={deletion.isPending || !project.data}
+            disabled={deletion.isPending || !project.data || project.isFetching || project.isError}
             onChange={(event) => setConfirmed(event.target.checked)}
-          />{' '}
-          {t('I understand that all properties in this project will be deleted.')}
+          />
+          <span>{t('I understand that all properties in this project will be deleted.')}</span>
         </label>
         <div className="form-field">
           <label htmlFor="delete-project-password">{t('Your administrator password')}</label>
@@ -118,6 +153,7 @@ function DeleteConfirmation({
             id="delete-project-password"
             type="password"
             autoComplete="current-password"
+            required
             value={password}
             disabled={deletion.isPending}
             onChange={(event) => setPassword(event.target.value)}
@@ -131,7 +167,9 @@ function DeleteConfirmation({
             type="submit"
             variant="danger"
             busy={deletion.isPending}
-            disabled={!confirmed || !password || !project.data || project.isFetching}
+            disabled={
+              !confirmed || !password || !project.data || project.isFetching || project.isError
+            }
           >
             {t('Delete project and all properties')}
           </Button>

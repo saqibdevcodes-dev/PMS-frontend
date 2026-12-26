@@ -61,7 +61,7 @@ export function CollectionChart({
         <Area
           type="monotone"
           dataKey="amount"
-          name={t('Verified payments')}
+          name={t('Payments Received')}
           stroke="var(--primary)"
           strokeWidth={2.5}
           fill="url(#collection-fill)"

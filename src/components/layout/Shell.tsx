@@ -9,8 +9,6 @@ import {
   Menu,
   Search,
   Bell,
-  Sun,
-  Moon,
   Plus,
   ArrowUpRight,
   WifiOff,
@@ -35,7 +33,8 @@ import { type Page, type Row, type Operation, asRows } from '../../lib/types';
 import { Button, Modal } from '../ui';
 import { CommandPalette } from './CommandPalette';
 import { OperationDialog } from '../OperationDialog';
-import { LanguageSelector } from '../LanguageSelector';
+import { UserMenu } from './UserMenu';
+import { NotificationsSheet } from './NotificationsSheet';
 import { BrandLogo } from '../BrandLogo';
 import { SearchSelect } from '../SearchSelect';
 export default function Shell() {
@@ -47,6 +46,16 @@ export default function Shell() {
   const [mobile, setMobile] = useState(false);
   const sidebarCollapsed = preferences.collapsed && !mobile;
   const [search, setSearch] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const linkedNotifications = new URLSearchParams(location.search).get('notifications') === '1';
+  function closeNotifications() {
+    setNotificationsOpen(false);
+    if (linkedNotifications) {
+      const params = new URLSearchParams(location.search);
+      params.delete('notifications');
+      navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash }, { replace: true });
+    }
+  }
   const [projectSearch, setProjectSearch] = useState('');
   const [online, setOnline] = useState(navigator.onLine);
   const [quick, setQuick] = useState(false);
@@ -320,27 +329,20 @@ export default function Shell() {
               <strong>{t(page?.label ?? 'Workspace')}</strong>
             </span>
           </div>
+          <button className="global-search" onClick={() => setSearch(true)}>
+            <Search size={16} />
+            <span>{t('Search anything…')}</span>
+            <kbd>⌘ K</kbd>
+          </button>
           <div className="topbar-actions">
-            {can('settings.manage') && <LanguageSelector />}
-            <button className="global-search" onClick={() => setSearch(true)}>
-              <Search size={16} />
-              <span>{t('Search anything…')}</span>
-              <kbd>⌘ K</kbd>
-            </button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t('Toggle color theme')}
-              onClick={() => preferences.setTheme(preferences.theme === 'dark' ? 'light' : 'dark')}
-            >
-              {preferences.theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-            </Button>
             <Button
               variant="ghost"
               size="icon"
               className="notification-button"
               aria-label={t('Notifications, {0} unread', { '0': unread })}
-              onClick={() => navigate('/notifications')}
+              aria-haspopup="dialog"
+              aria-expanded={notificationsOpen || linkedNotifications}
+              onClick={() => setNotificationsOpen(true)}
             >
               <Bell size={18} />
               {unread > 0 && <span />}
@@ -349,6 +351,7 @@ export default function Shell() {
               <Plus size={16} />
               <span className="create-label">{t('Create')}</span>
             </Button>
+            <UserMenu online={online} />
           </div>
         </header>
         {!online && (
@@ -371,6 +374,7 @@ export default function Shell() {
         </footer>
       </div>
       <CommandPalette open={search} onClose={() => setSearch(false)} />
+      {(notificationsOpen || linkedNotifications) && <NotificationsSheet onClose={closeNotifications} />}
       <Modal
         open={quick}
         onOpenChange={setQuick}

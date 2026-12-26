@@ -207,7 +207,6 @@ export function Modal({
           ref={contentRef}
           className={cn('modal', wide && 'modal-wide', sheet && 'side-sheet', className)}
           data-sheet-size={sheet}
-          onPointerDownOutside={sheet ? (event) => event.preventDefault() : undefined}
           onCloseAutoFocus={onCloseAutoFocus}
           {...(description ? {} : { 'aria-describedby': undefined })}
           onEscapeKeyDown={(event) => {

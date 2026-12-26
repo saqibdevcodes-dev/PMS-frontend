@@ -1,0 +1,134 @@
+.project-delete-modal {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.project-delete-modal .modal-header {
+  padding: 20px 24px;
+}
+
+.project-delete-modal .modal-header p {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.project-delete-modal .project-delete-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px;
+}
+
+.project-delete-impact {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--danger) 24%, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--danger) 5%, var(--panel));
+}
+
+.project-delete-impact > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--danger);
+}
+
+.project-delete-impact > div {
+  min-width: 0;
+}
+
+.project-delete-impact h3 {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.project-delete-impact p {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+.project-delete-impact .project-delete-property-count {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.project-delete-warning {
+  display: block;
+  margin-top: 12px;
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.project-delete-protection {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.project-delete-protection svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.project-delete-acknowledgement {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--subtle);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.project-delete-acknowledgement input {
+  flex: none;
+  margin: 3px 0 0;
+}
+
+.project-delete-form .form-field {
+  gap: 8px;
+}
+
+.project-delete-form .form-field label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.project-delete-form .form-footer {
+  margin: 0;
+  padding-top: 20px;
+  gap: 12px;
+}
+
+.project-delete-form .form-footer .btn {
+  min-height: 38px;
+}
+
+@media (max-width: 480px) {
+  .project-delete-modal .modal-header,
+  .project-delete-modal .project-delete-form {
+    padding: 20px;
+  }
+  .project-delete-form .form-footer {
+    flex-wrap: wrap;
+  }
+  .project-delete-form .form-footer .btn {
+    flex: 1 1 auto;
+    white-space: normal;
+  }
+}

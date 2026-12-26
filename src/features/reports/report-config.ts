@@ -104,20 +104,19 @@ const reportLabels: Record<string, string> = {
   'day-book': 'Day Book Report',
   'cash-flow': 'Cash Flow Statement',
   'tax-report': 'Tax Reports',
-  collections: 'Payments received',
-  outstanding: 'Pending receivables',
-  ageing: 'Receivables by due date',
+  collections: 'Payments Received',
+  outstanding: 'Outstanding Balance',
+  ageing: 'Overdue Balances',
   defaulters: 'Customers with overdue payments',
   'vendor-ledger': 'Supplier ledger',
-  'income-statement': 'Profit and Loss',
-  'customer-statement': 'Customer account statement',
-  'deal-profitability': 'Property deal profit',
+  'income-statement': 'Profit & Loss Report',
+  'customer-statement': 'Customer Ledger',
+  'deal-profitability': 'Property Profit & Loss Report',
 };
 export const reportLabel = (kind: string) => reportLabels[kind] ?? humanize(kind);
 
 const defaultReport = 'sales-payment-report';
 export type ReportField =
-  | 'phase'
   | 'customerId'
   | 'bookingId'
   | 'assignedTo'
@@ -132,8 +131,8 @@ export type ReportField =
   | 'search';
 export type ReportValues = Record<string, string>;
 type DateMode = 'month' | 'optional' | 'as-of' | 'none';
-const bookingFields = ['phase', 'customerId', 'bookingId', 'assignedTo'] as const;
-const purchaseFields = ['phase', 'vendorId'] as const;
+const bookingFields = ['customerId', 'bookingId', 'assignedTo'] as const;
+const purchaseFields = ['vendorId'] as const;
 const noDate = new Set([
   'inventory',
   'inventory-report',
@@ -174,16 +173,15 @@ const fields: Partial<Record<string, readonly ReportField[]>> = {
         'expenseStatus',
         'search',
         'accountId',
-        'phase',
       ],
     ]),
   ),
   'payment-voucher-register': ['method', 'search'],
   'property-buyback-report': ['customerId', 'unitId', 'expenseStatus'],
   'customer-refund-report': ['customerId', 'unitId', 'expenseStatus'],
-  inventory: ['phase'],
-  'inventory-report': ['phase'],
-  'customer-statement': ['customerId', 'phase', 'bookingId'],
+  inventory: [],
+  'inventory-report': [],
+  'customer-statement': ['customerId', 'bookingId'],
   'vendor-ledger': ['vendorId', 'accountId'],
   'cash-book': ['vendorId'],
   'bank-book': ['accountId', 'vendorId'],
@@ -275,7 +273,6 @@ export function reportValues(
       case 'expenseStatus':
         values[field] = ['ALL', 'DRAFT', 'POSTED', 'REVERSED'].includes(value) ? value : 'POSTED';
         break;
-      case 'phase':
       case 'category':
         values[field] = value.length <= 100 ? value : '';
         break;

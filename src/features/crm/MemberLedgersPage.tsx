@@ -135,7 +135,7 @@ export default function MemberLedgersPage() {
             </span>
           </div>
           <h1 style={{ fontSize: 24, fontWeight: 800, margin: 0, color: 'var(--text)' }}>
-            {t('Customer Statement & Account Ledgers')}
+            {t('Customer Ledger')}
           </h1>
           <p style={{ margin: '4px 0 0', fontSize: 14, color: 'var(--muted)' }}>
             {t('Customer bookings, installment plans and verified records')}
@@ -145,7 +145,7 @@ export default function MemberLedgersPage() {
         {selectedMember && (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <Button asChild variant="secondary">
-              <Link to={'/plot-statement/customer/' + selectedMember.id}>Buyer statement</Link>
+              <Link to={'/plot-statement/customer/' + selectedMember.id}>{t('Customer Ledger')}</Link>
             </Button>
             <Button variant="secondary" onClick={handlePrint} disabled={!statement}>
               <Printer size={15} />

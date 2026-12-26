@@ -32,7 +32,6 @@ const Notices = lazy(() => import('../features/documents/Notices'));
 const PlotStatement = lazy(() => import('../features/reports/PlotStatement'));
 const Documents = lazy(() => import('../features/documents/Documents'));
 const Profile = lazy(() => import('../features/admin/Profile'));
-const Notifications = lazy(() => import('../features/admin/Notifications'));
 const MyWork = lazy(() => import('../features/admin/MyWork'));
 const Settings = lazy(() => import('../features/admin/Settings'));
 const Portal = lazy(() => import('../features/portal/Portal'));
@@ -151,7 +150,7 @@ function AppRoutes() {
           <Route path="/plot-statement/:party/:id" element={<PlotStatement />} />
           <Route path="/documents" element={<Documents />} />
           <Route path="/profile" element={<Profile />} />
-          <Route path="/notifications" element={<Notifications />} />
+          <Route path="/notifications" element={<Navigate to="/dashboard?notifications=1" replace />} />
           <Route path="/my-work" element={<MyWork />} />
           <Route path="/settings" element={<Settings />} />
           <Route

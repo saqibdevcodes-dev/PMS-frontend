@@ -5,7 +5,7 @@ import { useUnsavedChanges, confirmDiscard } from '../../hooks/use-unsaved';
 import { MoneyInput } from '../../components/MoneyInput';
 import { Money } from '../../components/Money';
 import { useState, useMemo, useId } from 'react';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ArrowRight, ArrowLeft, UserPlus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { can } from '../../stores/auth';
@@ -100,6 +100,7 @@ function PurchaseEditor({
   onSuccess?: () => void;
 }) {
   useLocale();
+  const queryClient = useQueryClient();
   const projectId = usePreferences((s) => s.projectId);
   const currency = usePreferences((s) => s.currency) || 'PKR';
   const isEdit = Boolean(record?.id);
@@ -238,6 +239,7 @@ function PurchaseEditor({
     },
     onSuccess: () => {
       toast.success(t(isEdit ? 'Purchase draft updated' : 'Purchase draft saved'));
+      void queryClient.invalidateQueries();
       onSuccess?.();
       onClose();
     },

@@ -121,7 +121,7 @@ export function PaymentPlanPrint({
                 </dd>
               </div>
               <div>
-                <dt>{t('Verified payments')}</dt>
+                <dt>{t('Payments Received')}</dt>
                 <dd>
                   <Money value={position.collected} />
                 </dd>

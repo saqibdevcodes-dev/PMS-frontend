@@ -1,4 +1,5 @@
 import { PlotCapacityNotice } from '../../components/PlotCapacityNotice';
+import { DeleteProjectDialog } from '../../components/DeleteProject';
 import { Money } from '../../components/Money';
 import { ProjectDetail } from './ProjectDetail';
 import { errorMessage } from '../../lib/error-messages';
@@ -23,6 +24,7 @@ import {
   CheckCircle2,
   FileText,
   Printer,
+  Trash2,
 } from 'lucide-react';
 import { resources, resourcePath, actionsFor, actionTitle } from './catalog';
 import { operations, projectRoot, resolvePath } from '../../lib/contract';
@@ -157,6 +159,7 @@ export default function ResourcePage({ slug }: { slug: string }) {
   } | null>(null);
   const [unassignRecord, setUnassignRecord] = useState<Row | null>(null);
   const [deleteRecord, setDeleteRecord] = useState<Row | null>(null);
+  const [deleteProjectRecord, setDeleteProjectRecord] = useState<Row | null>(null);
   const path = resource.report ? projectRoot + '/reports' : resourcePath(resource);
   const get = operations.find((op) => op.path === path && op.method === 'get');
   const queryParams = useMemo(
@@ -169,7 +172,7 @@ export default function ResourcePage({ slug }: { slug: string }) {
   const cardDirectory = ['projects', 'inventory', 'customers'].includes(slug);
   const view = params.get('view') ?? (cardDirectory ? 'grid' : 'table');
   const queryValues = Object.fromEntries(
-    [...params.entries()].filter(([key]) => queryParams.has(key)),
+    [...params.entries()].filter(([key]) => queryParams.has(key) && key !== 'phase'),
   );
   if (slug === 'suppliers') queryValues.role = 'SUPPLIER';
   if (slug === 'vendors') queryValues.role = 'VENDOR';
@@ -431,6 +434,7 @@ export default function ResourcePage({ slug }: { slug: string }) {
         ) ||
           slug === 'inventory' ||
           slug === 'bookings' ||
+          (slug === 'projects' && can('users.manage')) ||
           (inCard && slug === 'customers')) && (
           <DropdownMenu.Root modal={false} dir={language === 'en' ? 'ltr' : 'rtl'}>
             <DropdownMenu.Trigger asChild>
@@ -452,6 +456,16 @@ export default function ResourcePage({ slug }: { slug: string }) {
                 hideWhenDetached
                 loop
               >
+                {slug === 'projects' && can('users.manage') && (
+                  <DropdownMenu.Item
+                    className="actions-menu-item"
+                    style={{ color: 'var(--danger)' }}
+                    onSelect={() => setDeleteProjectRecord(record)}
+                  >
+                    <Trash2 size={15} aria-hidden />
+                    {t('Delete project')}
+                  </DropdownMenu.Item>
+                )}
                 {slug === 'inventory' &&
                   can('bookings.cancel') &&
                   ['BOOKED', 'SOLD'].includes(String(record.status)) && (
@@ -649,14 +663,6 @@ export default function ResourcePage({ slug }: { slug: string }) {
                 ]}
               />
             )}
-            {slug === 'inventory' && (
-              <input
-                aria-label={t('Filter by phase')}
-                placeholder={t('Phase')}
-                value={params.get('phase') ?? ''}
-                onChange={(e) => update('phase', e.target.value)}
-              />
-            )}
             <Select
               aria-label={t('Sort order')}
               value={params.get('sort') ?? 'desc'}
@@ -714,7 +720,7 @@ export default function ResourcePage({ slug }: { slug: string }) {
           <>
             <div className="view-note">
               {t('Showing the current page of')} {total}{' '}
-              {t('units. Filter by phase or status to narrow the matrix.')}
+              {t('units. Filter by status to narrow the matrix.')}
             </div>
             <div className="inventory-matrix">
               {[
@@ -962,6 +968,16 @@ export default function ResourcePage({ slug }: { slug: string }) {
             slug === 'bookings' ? String(row(unassignRecord.customer).name ?? '') : undefined
           }
           initialCollected={slug === 'bookings' ? String(unassignRecord.paid ?? '0') : undefined}
+        />
+      )}
+      {deleteProjectRecord && (
+        <DeleteProjectDialog
+          projectId={String(deleteProjectRecord.id)}
+          onClose={() => setDeleteProjectRecord(null)}
+          onDeleted={() => {
+            setDeleteProjectRecord(null);
+            toast.success(t('Project deleted'));
+          }}
         />
       )}
       {deleteRecord && (

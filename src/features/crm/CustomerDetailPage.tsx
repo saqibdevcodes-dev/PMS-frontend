@@ -297,7 +297,7 @@ export default function CustomerDetailPage() {
         </Button>
         {can('reports.read') && (
           <Button variant="secondary" asChild>
-            <Link to={'/plot-statement/customer/' + customer.id}>Buyer statement</Link>
+            <Link to={'/plot-statement/customer/' + customer.id}>{t('Customer Ledger')}</Link>
           </Button>
         )}
       </div>
@@ -470,7 +470,7 @@ export default function CustomerDetailPage() {
           onClick={() => setActiveTab('statement')}
         >
           <Receipt size={16} />
-          {t('Statement & Ledger')}
+          {t('Customer Ledger')}
         </button>
 
         <button

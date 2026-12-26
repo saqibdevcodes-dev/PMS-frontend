@@ -1,7 +1,6 @@
 import { ShieldCheck } from 'lucide-react';
 import { QRCode } from '../../components/QRCode';
 import { RecordImage } from '../../components/ImageUpload';
-import { ProjectLogo } from '../../components/ProjectLogo';
 import { SignatureFooter } from '../../components/SignatureFooter';
 import { t, useLocale } from '../../lib/i18n';
 
@@ -52,11 +51,6 @@ export function CustomerPassCard({
   return (
     <div className="customer-id-card" id="printable-customer-badge">
       <div className="id-card-header">
-        <ProjectLogo
-          logoId={identity.logoId ?? null}
-          name={identity.projectName}
-          className="pass-project-logo"
-        />
         {identity.projectName && <span className="org-name">{identity.projectName}</span>}
         <span className="card-type">
           {t(
@@ -65,11 +59,6 @@ export function CustomerPassCard({
               : 'Customer Registration Pass',
           )}
         </span>
-        {identity.projectName && (
-          <span className="card-project">
-            {t('Project')}: {identity.projectName}
-          </span>
-        )}
       </div>
 
       <div className="id-card-photo">

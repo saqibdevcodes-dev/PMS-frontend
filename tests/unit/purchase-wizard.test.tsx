@@ -56,7 +56,7 @@ it('starts with the project seller, creates only a new property and saves once a
   ).toBeTruthy();
   expect(screen.queryByText('Select from Project Inventory')).toBeNull();
   expect(screen.queryByRole('combobox', { name: 'Choose Property from Inventory' })).toBeNull();
-  expect(document.querySelectorAll('.pw-step-item').length).toBe(3);
+  expect(screen.getByRole('list', { name: 'Property purchase steps' }).children).toHaveLength(3);
   for (const label of ['Property area', 'Phase', 'Block', 'Sector', 'Tower', 'Floor'])
     expect(screen.getByLabelText(new RegExp(label))).toBeDefined();
   fireEvent.click(screen.getByRole('combobox', { name: /Property type/ }));

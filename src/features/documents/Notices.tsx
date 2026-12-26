@@ -1,7 +1,7 @@
 import Decimal from 'decimal.js';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api } from '../../lib/api';
 import { Button, ErrorState, PageHeading } from '../../components/ui';
@@ -11,7 +11,7 @@ import { can } from '../../stores/auth';
 import { usePreferences } from '../../stores/preferences';
 import { printSection } from '../../platform/adapter';
 import { ProjectRequired, Unauthorized } from '../resources/ResourcePage';
-import type { Page } from '../../lib/types';
+import { LetterHistory } from './LetterHistory';
 
 const kinds = [
   'Reminder',
@@ -22,11 +22,6 @@ const kinds = [
   'Cancellation letter',
   'Surcharge waiver',
 ];
-const paths: Record<string, string> = {
-  Transfer: '/forms/transfer',
-  Allotment: '/forms/plot-allotment',
-  Possession: '/forms/possession',
-};
 type Notice = {
   project: {
     name: string;
@@ -58,13 +53,14 @@ type Notice = {
   prior: { reference: string; kind: string; createdAt: string }[];
   channel?: string;
 };
-type Archive = {
+export type Archive = {
+  revision: number;
   id: string;
   kind: string;
   reference: string;
   createdAt: string;
   createdBy: string;
-  content: Notice;
+  content: Notice & { values?: Record<string, string>; hasAttorney?: boolean };
 };
 type Preview = { content: Notice; version: string };
 function NoticePaper({ data: n, reference }: { data: Notice; reference: string }) {
@@ -170,19 +166,26 @@ export default function Notices() {
 }
 function Workspace({ projectId }: { projectId: string }) {
   const base = '/projects/' + projectId;
-  const [page, setPage] = useState(1);
+  const client = useQueryClient();
   const [kind, setKind] = useState(kinds[0]!);
   const [bookingId, setBooking] = useState('');
   const [agreementDate, setAgreement] = useState('');
   const [deadline, setDeadline] = useState('');
   const [note, setNote] = useState('');
   const [record, setRecord] = useState<Archive>();
+  const [params] = useSearchParams();
+  const letterId = params.get('letter');
+  const selected = useQuery({
+    queryKey: ['letter-record', projectId, letterId],
+    queryFn: () => api<Archive>(base + '/letters/' + letterId),
+    enabled: Boolean(letterId),
+    refetchOnWindowFocus: false,
+  });
+  useEffect(() => {
+    if (selected.data) setRecord(selected.data);
+  }, [selected.data]);
   const [ref, setRef] = useState('');
   const [share, setShare] = useState('');
-  const history = useQuery({
-    queryKey: ['letter-history', projectId, page],
-    queryFn: () => api<Page<Archive>>(base + '/letters?page=' + page + '&limit=15'),
-  });
   const body = {
     kind,
     bookingId,
@@ -202,8 +205,7 @@ function Workspace({ projectId }: { projectId: string }) {
       }),
     onSuccess: async (result, channel) => {
       setRef(result.reference);
-      setPage(1);
-      void history.refetch();
+      void client.invalidateQueries({ queryKey: ['letter-history', projectId] });
       if (channel === 'EMAIL') toast.success('Notice saved and email queued');
       if (channel === 'WHATSAPP') {
         const phone = String(content?.customer.phone)
@@ -234,17 +236,31 @@ function Workspace({ projectId }: { projectId: string }) {
         eyebrow="Documents"
         title="Notices & letter history"
         description="Review installments, prepare a notice or reopen a saved letter."
+        actions={
+          <>
+            <Button asChild variant="secondary">
+              <Link to="/forms/plot-allotment">New allotment letter</Link>
+            </Button>
+            <Button asChild variant="secondary">
+              <Link to="/forms/possession">New possession letter</Link>
+            </Button>
+            <Button asChild variant="secondary">
+              <Link to="/forms/transfer">New transfer form</Link>
+            </Button>
+          </>
+        }
       />
+      {selected.error && <ErrorState error={selected.error} />}
       {can('bookings.read') && (
         <form
-          className="panel workflow-panel"
+          className="panel workflow-panel notice-compose"
           onSubmit={(e) => {
             e.preventDefault();
             clear();
             preview.mutate();
           }}
         >
-          <fieldset disabled={busy} className="workflow-grid">
+          <fieldset disabled={busy} className="workflow-grid notice-compose-fields">
             <label className="form-field">
               Notice type
               <select
@@ -304,22 +320,24 @@ function Workspace({ projectId }: { projectId: string }) {
                 />
               </label>
             )}
-            <label className="form-field workflow-wide">
-              {kind === 'Surcharge waiver' ? 'Approved waiver terms' : 'Additional message'}
-              <textarea
-                rows={2}
-                maxLength={1500}
-                required={kind === 'Surcharge waiver'}
-                value={note}
-                onChange={(e) => {
-                  clear();
-                  setNote(e.target.value);
-                }}
-              />
-            </label>
             <Button type="submit" disabled={!bookingId || busy}>
               Preview notice
             </Button>
+            {kind === 'Surcharge waiver' && (
+              <label className="form-field notice-waiver-terms">
+                Approved waiver terms
+                <textarea
+                  rows={2}
+                  maxLength={1500}
+                  required
+                  value={note}
+                  onChange={(e) => {
+                    clear();
+                    setNote(e.target.value);
+                  }}
+                />
+              </label>
+            )}
           </fieldset>
         </form>
       )}
@@ -364,67 +382,30 @@ function Workspace({ projectId }: { projectId: string }) {
               </a>
             )}
           </div>
-          <NoticePaper data={content} reference={record?.reference || ref || 'Preview'} />
+          {record?.kind === 'Template' ? (
+            <article className="workflow-paper notice-paper">
+              <header>
+                <h2>{content.title}</h2>
+              </header>
+              <p>Ref. {record.reference}</p>
+              <div style={{ whiteSpace: 'pre-wrap' }}>{content.body}</div>
+            </article>
+          ) : (
+            <NoticePaper data={content} reference={record?.reference || ref || 'Preview'} />
+          )}
         </>
       )}
-      <section className="panel workflow-panel">
-        <h2>Saved letters</h2>
-        {history.error && <ErrorState error={history.error} />}
-        {history.data?.items.length === 0 && <p>No letters saved in this project.</p>}
-        {history.data?.items.map((item) => (
-          <div className="letter-history" key={item.id}>
-            <span>
-              <strong>
-                {item.reference} · {item.kind}
-              </strong>
-              <br />
-              {item.content.customer?.name} {new Date(item.createdAt).toLocaleString()}{' '}
-              {item.content.channel === 'EMAIL'
-                ? ' · Email requested'
-                : item.content.channel === 'WHATSAPP'
-                  ? ' · WhatsApp prepared'
-                  : ''}
-            </span>
-            {item.kind === 'Template' ? (
-              <details>
-                <summary>{item.content.title}</summary>
-                <p style={{ whiteSpace: 'pre-wrap' }}>{item.content.body}</p>
-              </details>
-            ) : paths[item.kind] ? (
-              <Button asChild variant="secondary">
-                <Link to={paths[item.kind]!} state={{ saved: item.content, projectId }}>
-                  Open form
-                </Link>
-              </Button>
-            ) : (
-              <Button
-                variant="secondary"
-                disabled={busy}
-                onClick={() => {
-                  clear();
-                  setRecord(item);
-                  document.querySelector('.workflow-page')?.scrollIntoView();
-                }}
-              >
-                View notice
-              </Button>
-            )}
-          </div>
-        ))}
-        <div className="workflow-actions">
-          <Button variant="ghost" disabled={page === 1} onClick={() => setPage(page - 1)}>
-            Previous
-          </Button>
-          <span>Page {page}</span>
-          <Button
-            variant="ghost"
-            disabled={page >= (history.data?.pagination.totalPages ?? 1)}
-            onClick={() => setPage(page + 1)}
-          >
-            Next
-          </Button>
-        </div>
-      </section>
+      <LetterHistory
+        projectId={projectId}
+        onView={(item) => {
+          clear();
+          setRecord(item);
+          document.querySelector('.workflow-page')?.scrollIntoView({ behavior: 'smooth' });
+        }}
+        onRemoved={(id) => {
+          if (record?.id === id) clear();
+        }}
+      />
     </div>
   );
 }

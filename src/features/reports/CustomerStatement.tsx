@@ -50,7 +50,7 @@ export function CustomerStatement({ statement: s }: { statement: AccountStatemen
       : t(note);
   };
   return (
-    <article className="customer-statement" aria-label={t('Customer account statement')}>
+    <article className="customer-statement" aria-label={t('Customer Ledger')}>
       <header className="statement-header">
         <div>
           <ProjectLogo
@@ -58,7 +58,7 @@ export function CustomerStatement({ statement: s }: { statement: AccountStatemen
             name={s.project.name}
             className="statement-logo"
           />
-          <h2>{t('Account statement')}</h2>
+          <h2>{t('Customer Ledger')}</h2>
           <p>{s.project.name}</p>
         </div>
         <div className="statement-issued">
@@ -106,7 +106,15 @@ export function CustomerStatement({ statement: s }: { statement: AccountStatemen
               metric.emphasis ? 'statement-metric statement-metric-emphasis' : 'statement-metric'
             }
           >
-            <span>{t(metric.label === 'Scheduled balance' ? 'Remaining balance' : metric.label)}</span>
+            <span>
+              {t(
+                metric.label === 'Scheduled balance' || metric.label === 'Remaining balance'
+                  ? 'Outstanding Balance'
+                  : metric.label === 'Verified payments'
+                    ? 'Payments Received'
+                    : metric.label,
+              )}
+            </span>
             <strong>
               <Money value={metric.amount} currency={s.project.currency} />
             </strong>

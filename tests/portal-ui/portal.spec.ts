@@ -248,7 +248,7 @@ test('customer dashboard, booking detail, receipts, and navigation', async ({ pa
     .filter({ has: page.getByRole('heading', { name: 'Unit A-104' }) })
     .click();
   await expect(page.getByRole('heading', { name: 'Booking summary' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Account statement' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Customer Ledger' })).toBeVisible();
   await page.getByRole('button', { name: 'Payments', exact: true }).click();
   await page.getByRole('button', { name: 'RCP-00102' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();

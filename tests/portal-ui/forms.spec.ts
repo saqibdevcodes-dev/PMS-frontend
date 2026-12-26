@@ -364,6 +364,54 @@ async function setup(
   });
   return { writes, requests };
 }
+
+test('header user menu switches theme and language and opens settings', async ({ page }) => {
+  await setup(page);
+  await page.goto('/inventory');
+  const trigger = page.locator('.header-user-trigger');
+  await expect(trigger.locator('.header-user-status.online')).toBeVisible();
+  await trigger.click();
+  await page.getByRole('menuitemcheckbox', { name: 'Dark mode' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await trigger.click();
+  await page.getByRole('menuitem', { name: 'Language' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('menuitemradio', { name: 'English' })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('menuitemradio', { name: 'اردو' }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ur');
+  await trigger.click();
+  await page.getByRole('menuitem', { name: 'زبان' }).focus();
+  await page.keyboard.press('ArrowLeft');
+  await page.getByRole('menuitemradio', { name: 'English' }).click();
+  await trigger.click();
+  await expect(page.getByRole('menuitem', { name: 'Sign out', exact: true })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+});
+
+test('header search opens the selected customer, property and booking', async ({ page }) => {
+  await setup(page);
+  const results = [
+    { kind: 'customers', id: customer.id, title: customer.name, detail: customer.phone },
+    { kind: 'inventory', id: unit.id, title: unit.number, detail: unit.status },
+    { kind: 'bookings', id: id(7), title: 'BK-001', detail: customer.name },
+  ];
+  await page.route('**/api/v1/projects/*/search?**', route =>
+    route.fulfill({ json: { success: true, data: results } }),
+  );
+  for (const hit of results) {
+    await page.goto('/inventory');
+    await page.locator('.global-search').click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('combobox').fill('0300');
+    const option = dialog.getByRole('option').filter({ hasText: hit.title }).first();
+    await expect(option).toBeVisible();
+    if (hit.kind === 'customers') await dialog.getByRole('combobox').press('Enter');
+    else await option.click();
+    const path = hit.kind === 'customers' ? '/customers/' + hit.id : '/' + hit.kind + '?record=' + hit.id;
+    await expect.poll(() => new URL(page.url()).pathname + new URL(page.url()).search).toBe(path);
+  }
+});
 async function fillCaseChecks(d: Locator, possession = false) {
   await d
     .getByLabel('Authority or housing society', { exact: false })
@@ -1707,7 +1755,7 @@ for (const width of [1440, 390])
     expect(reportRequests).toBe(0);
     await selectRecord(page, 'Customer', customer.id);
     await page.getByRole('button', { name: 'Apply filters' }).click();
-    const statement = page.getByRole('article', { name: 'Customer account statement' });
+    const statement = page.getByRole('article', { name: 'Customer Ledger' });
     await expect(statement.getByRole('heading', { name: 'Ahmed Buyer' })).toBeVisible();
     await expect(statement.locator('.statement-metric-emphasis')).toContainText('PKR 2,250,000.00');
     await expect(statement.getByText('Verified', { exact: true })).toHaveCount(2);

@@ -5,6 +5,7 @@ import { Mail, ShieldCheck } from 'lucide-react';
 import { api } from '../../lib/api';
 import { Button, Badge, ErrorState, Skeleton } from '../../components/ui';
 import { date } from '../../lib/format';
+import './customer-access.css';
 export default function CustomerAccess({
   projectId,
   customerId,
@@ -54,27 +55,32 @@ export default function CustomerAccess({
   });
   return (
     <section className="portal-access-panel">
-      <h3>
-        <ShieldCheck size={18} />
-        {t('Member portal access')}
-      </h3>
-      <p>
-        {t(
-          'Send access to the email saved on this member. Verify the address belongs to them before inviting.',
-        )}
-      </p>
+      <header className="portal-access-heading">
+        <ShieldCheck size={20} aria-hidden="true" />
+        <div>
+          <h3>{t('Member portal access')}</h3>
+          <p>
+            {t(
+              'Send access to the email saved on this member. Verify the address belongs to them before inviting.',
+            )}
+          </p>
+        </div>
+      </header>
       {query.isLoading ? (
         <Skeleton rows={2} />
       ) : query.isError ? (
         <ErrorState error={query.error} />
       ) : (
         <>
-          <p>
-            {query.data?.email ?? t('Add a member email address first.')}{' '}
+          <div className="portal-access-account">
+            <span className="portal-access-email">
+              <Mail size={16} aria-hidden="true" />
+              <span>{query.data?.email ?? t('Add a member email address first.')}</span>
+            </span>
             <Badge value={query.data?.status} />
-          </p>
+          </div>
           {query.data?.portalAccessEnabled === false && (
-            <small>
+            <small className="portal-access-note">
               {t(
                 'Portal access is disabled. Enable it in Edit customer to allow sign-in and notifications.',
               )}
@@ -132,7 +138,7 @@ export default function CustomerAccess({
         </>
       )}
       {confirm && (
-        <div className="form-field">
+        <div className="form-field portal-access-confirm">
           <p>
             {t(
               'This will unlink this customer, cancel pending invitations, and sign the customer out. Their business records will remain.',
@@ -154,7 +160,11 @@ export default function CustomerAccess({
       )}
       {mutation.isError && <ErrorState error={mutation.error} />}
       {resend.isError && <ErrorState error={resend.error} />}
-      <p role="status">{t(message)}</p>
+      {message && (
+        <p className="portal-access-message" role="status">
+          {t(message)}
+        </p>
+      )}
     </section>
   );
 }

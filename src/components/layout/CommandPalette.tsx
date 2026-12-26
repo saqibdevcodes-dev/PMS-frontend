@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import { Command } from 'cmdk';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Search, ArrowUpRight } from 'lucide-react';
+import { Search, ArrowUpRight, FileText } from 'lucide-react';
 import { resources } from '../../features/resources/catalog';
 import { canVisit, navigationPages } from '../../lib/navigation';
 import { usePreferences } from '../../stores/preferences';
@@ -12,7 +12,7 @@ import { api, queryString } from '../../lib/api';
 import { projectRoot, resolvePath } from '../../lib/contract';
 import { Modal } from '../ui';
 type Suggestion = {
-  kind: 'customers' | 'inventory' | 'bookings';
+  kind: 'customers' | 'inventory' | 'bookings' | 'letters';
   id: string;
   title: string;
   detail: string;
@@ -33,22 +33,38 @@ function ProjectSearch({ onClose }: { onClose: () => void }) {
     return () => clearTimeout(timer);
   }, [term]);
   const targets = resources.filter(
-    (r) => ['customers', 'inventory', 'bookings'].includes(r.slug) && user?.permissions.includes(r.permission),
+    (r) =>
+      ['customers', 'inventory', 'bookings'].includes(r.slug) &&
+      user?.permissions.includes(r.permission),
   );
-  const eligible = !!projectId && targets.length > 0 && (term.length >= 2 || /^\d$/.test(term));
+  const letters = user?.permissions.includes('documents.manage');
+  const eligible =
+    !!projectId && (targets.length > 0 || letters) && (term.length >= 2 || /^\d$/.test(term));
   const ready = eligible && term === debounced;
   const query = useQuery({
-    queryKey: ['global-search', projectId, user?.id, targets.map(r => r.slug), ready ? term : ''],
+    queryKey: [
+      'global-search',
+      projectId,
+      user?.id,
+      targets.map((r) => r.slug),
+      letters,
+      ready ? term : '',
+    ],
     enabled: ready,
-    queryFn: ({ signal }) => api<Suggestion[]>(resolvePath(projectRoot + '/search', { projectId }) + queryString({ q: term }), { signal }),
+    queryFn: ({ signal }) =>
+      api<Suggestion[]>(
+        resolvePath(projectRoot + '/search', { projectId }) + queryString({ q: term }),
+        { signal },
+      ),
     retry: false,
     gcTime: 60_000,
   });
-  const hits = ready ? query.data ?? [] : [];
+  const hits = ready ? (query.data ?? []) : [];
   const loading = eligible && (!ready || query.isLoading);
   const failed = ready && query.isError;
-  const pages = navigationPages.filter(n => canVisit(n) &&
-    [n.label, t(n.label)].some(label => label.toLowerCase().includes(term)));
+  const pages = navigationPages.filter(
+    (n) => canVisit(n) && [n.label, t(n.label)].some((label) => label.toLowerCase().includes(term)),
+  );
   function go(path: string) {
     navigate(path);
     onClose();
@@ -74,31 +90,52 @@ function ProjectSearch({ onClose }: { onClose: () => void }) {
         <Command.List>
           {loading && <Command.Loading>{t('Loading records')}</Command.Loading>}
           {failed && <p role="status">{t('Unable to load this information.')}</p>}
-          {!loading && !failed && !hits.length && !pages.length && <Command.Empty>{t('No matching records or pages.')}</Command.Empty>}
-          {Array.from(new Set(hits.map(hit => hit.kind))).map(kind => {
-            const resource = targets.find(r => r.slug === kind);
-            if (!resource) return null;
-            return <Command.Group key={kind} heading={t(resource.label)}>
-              {hits.filter(hit => hit.kind === kind).map(hit => {
-                const id = encodeURIComponent(hit.id);
-                const path = kind === 'customers' ? `/customers/${id}` : `/${kind}?record=${id}`;
-                return <Command.Item key={hit.id} value={path} onSelect={() => go(path)}>
-                  <resource.icon size={17} />
-                  <span>{hit.title}</span>
-                  <small>{hit.detail}</small>
-                </Command.Item>;
-              })}
-            </Command.Group>;
+          {!loading && !failed && !hits.length && !pages.length && (
+            <Command.Empty>{t('No matching records or pages.')}</Command.Empty>
+          )}
+          {Array.from(new Set(hits.map((hit) => hit.kind))).map((kind) => {
+            const resource = targets.find((r) => r.slug === kind);
+            if (!resource && kind !== 'letters') return null;
+            const Icon = resource?.icon ?? FileText;
+            return (
+              <Command.Group key={kind} heading={t(resource?.label ?? 'Letters')}>
+                {hits
+                  .filter((hit) => hit.kind === kind)
+                  .map((hit) => {
+                    const id = encodeURIComponent(hit.id);
+                    const forms: Record<string, string> = {
+                      Allotment: '/forms/plot-allotment',
+                      Possession: '/forms/possession',
+                      Transfer: '/forms/transfer',
+                    };
+                    const path =
+                      kind === 'letters'
+                        ? `${forms[hit.detail] ?? '/notices'}?letter=${id}`
+                        : kind === 'customers'
+                          ? `/customers/${id}`
+                          : `/${kind}?record=${id}`;
+                    return (
+                      <Command.Item key={hit.id} value={path} onSelect={() => go(path)}>
+                        <Icon size={17} />
+                        <span>{hit.title}</span>
+                        <small>{hit.detail}</small>
+                      </Command.Item>
+                    );
+                  })}
+              </Command.Group>
+            );
           })}
-          {!loading && pages.length > 0 && <Command.Group heading={t('Go to')}>
-            {pages.map((n) => (
+          {!loading && pages.length > 0 && (
+            <Command.Group heading={t('Go to')}>
+              {pages.map((n) => (
                 <Command.Item key={n.to} value={n.to} onSelect={() => go(n.to)}>
                   <n.icon size={17} />
                   <span>{t(n.label)}</span>
                   <ArrowUpRight size={14} />
                 </Command.Item>
               ))}
-          </Command.Group>}
+            </Command.Group>
+          )}
         </Command.List>
         <div className="command-footer">
           <span>{t('↑ ↓ to navigate')}</span>

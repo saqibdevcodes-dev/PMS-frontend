@@ -9,6 +9,7 @@ import { allPages } from '../../lib/pages';
 import { asRows, row, type Row } from '../../lib/types';
 import { print, saveBlob } from '../../platform/adapter';
 import { can } from '../../stores/auth';
+import { confirmDiscard, useUnsavedChanges } from '../../hooks/use-unsaved';
 import { Money } from '../../components/Money';
 import { MoneyInput } from '../../components/MoneyInput';
 import { Select } from '../../components/Select';
@@ -52,6 +53,7 @@ export function VoucherForm({
     [textValue(seed.id)]: textValue(seed.outstanding),
   });
   const [payment, setPayment] = useState(() => paymentDefaults(calendarDay(new Date(), timezone)));
+  const [initialDraft] = useState(() => JSON.stringify({ amounts, payment }));
   const [add, setAdd] = useState('');
   const settings = useExpenseSettings(projectId);
   const candidates = useQuery({
@@ -106,6 +108,8 @@ export function VoucherForm({
         exactMoney(amounts[item.id!]).lte(exactMoney(item.outstanding)),
     ) &&
     (!['BANK_TRANSFER', 'CHEQUE'].includes(payment.method) || !!fields.transactionReference);
+  const dirty = !save.isSuccess && JSON.stringify({ amounts, payment }) !== initialDraft;
+  useUnsavedChanges(dirty);
   const minDate = selected.reduce((day, item) => {
     const incurredAt = calendarDay(new Date(textValue(item.incurredAt)), timezone);
     return incurredAt > day ? incurredAt : day;
@@ -118,6 +122,7 @@ export function VoucherForm({
       description={textValue(seed.paidTo ?? row(seed.vendor).name)}
       onOpenChange={(open) => !open && !save.isPending && onClose()}
       busy={save.isPending}
+      beforeClose={async () => !save.isPending && (!dirty || (await confirmDiscard()))}
     >
       <form
         className="modal-body expense-sheet"

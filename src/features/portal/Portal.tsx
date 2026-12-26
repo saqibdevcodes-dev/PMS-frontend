@@ -478,7 +478,7 @@ function BookingDetail() {
               onClick={() => statement.mutate()}
             >
               <Download size={15} />
-              {t('Account statement')}
+              {t('Customer Ledger')}
             </Button>
           </div>
         </div>

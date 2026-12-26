@@ -1,5 +1,4 @@
-import { useLocation } from 'react-router-dom';
-import { api } from '../../lib/api';
+import { useLetterRecord, useSaveLetter, type SavedLetter } from '../documents/use-letter-record';
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { Printer, ArrowLeft } from 'lucide-react';
@@ -159,15 +158,22 @@ function PaperValue({
 export default function TransferForm() {
   useLocale();
   const projectId = usePreferences((state) => state.projectId);
-  return <TransferEditor key={projectId} projectId={projectId} />;
+  const letter = useLetterRecord(projectId);
+  if (letter.requested && letter.isPending) return <p role="status">Loading letter...</p>;
+  if (letter.requested && letter.error)
+    return <ErrorState error={letter.error} retry={() => void letter.refetch()} />;
+  return (
+    <TransferEditor
+      key={projectId + (letter.data?.id ?? '')}
+      projectId={projectId}
+      initial={letter.data}
+    />
+  );
 }
-function TransferEditor({ projectId }: { projectId: string }) {
+function TransferEditor({ projectId, initial }: { projectId: string; initial?: SavedLetter }) {
   const permitted = can('transfers.request') || can('transfers.approve') || can('documents.manage');
-  const location = useLocation();
-  const saved =
-    location.state?.projectId === projectId && can('documents.manage')
-      ? location.state.saved
-      : undefined;
+  const saved = initial?.content;
+  const saveLetter = useSaveLetter(projectId, 'Transfer', initial);
   const project = useProjectBranding(projectId, permitted);
   const [values, setValues] = useState<Record<string, string>>(
     saved?.values ?? {
@@ -183,17 +189,14 @@ function TransferEditor({ projectId }: { projectId: string }) {
   if (!projectId) return <ProjectRequired />;
   const name = project.data?.printProjectName === false ? '' : (project.data?.name ?? '');
   const showLogo = project.data?.printLogo !== false && !!project.data?.logoId;
-  const print = async () => {
+  const print = async (shouldPrint = true) => {
     if (!project.data || project.isFetching || printing || templateState !== 'ready') return;
     setPrinting(true);
     try {
-      await api('/projects/' + projectId + '/letters', {
-        method: 'POST',
-        body: { kind: 'Transfer', values },
-      });
-      toast.success('Letter saved to history');
+      await saveLetter({ values });
+      toast.success(shouldPrint ? 'Letter ready to print' : 'Letter saved');
       setDirty(false);
-      await printSection('print-transfer-form-active');
+      if (shouldPrint) await printSection('print-transfer-form-active');
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
@@ -213,6 +216,15 @@ function TransferEditor({ projectId }: { projectId: string }) {
                 <ArrowLeft size={15} />
                 {t('Dashboard')}
               </Link>
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => void print(false)}
+              disabled={
+                !project.data || project.isFetching || printing || templateState !== 'ready'
+              }
+            >
+              {t(initial ? 'Save changes' : 'Save letter')}
             </Button>
             <Button
               onClick={() => void print()}

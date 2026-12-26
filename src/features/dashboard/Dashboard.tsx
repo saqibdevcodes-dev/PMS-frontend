@@ -6,7 +6,6 @@ import { useQuery } from '@tanstack/react-query';
 import Decimal from 'decimal.js';
 import {
   ArrowUpRight,
-  Building2,
   Wallet,
   CircleDollarSign,
   CalendarDays,
@@ -20,17 +19,17 @@ import { api, queryString } from '../../lib/api';
 import { usePreferences } from '../../stores/preferences';
 import { useAuth, can } from '../../stores/auth';
 import { asRows, row, type Row } from '../../lib/types';
-import { date, humanize, calendarDay, moneyWithWords } from '../../lib/format';
+import { date, humanize, calendarDay } from '../../lib/format';
 import { Button, PageHeading, EmptyState, ErrorState, Skeleton, Modal } from '../../components/ui';
 import { DataTable } from '../../components/DataTable';
 import { Select } from '../../components/Select';
 import { ProjectRequired } from '../resources/ResourcePage';
 import { chartColors as colors } from '../../lib/chart-colors';
-import { BrandLogo } from '../../components/BrandLogo';
 import { InstallmentCalendar } from './InstallmentCalendar';
 import { PropertyDealProfitability } from './PropertyDealProfitability';
 import { workflowShortcuts } from '../../lib/navigation';
 import { ProjectLandUse } from '../../components/ProjectLandUse';
+import './dashboard.css';
 const CollectionChart = lazy(() =>
   import('./Charts').then((m) => ({ default: m.CollectionChart })),
 );
@@ -59,7 +58,6 @@ export default function Dashboard() {
   const projectName = usePreferences((s) => s.projectName);
   const user = useAuth((s) => s.user)!;
   const navigate = useNavigate();
-  const [phase, setPhase] = useState('');
   const [days, setDays] = useState(30);
   const [drilldown, setDrilldown] = useState<
     'booked' | 'receivables' | 'collections' | 'defaulters' | null
@@ -70,9 +68,9 @@ export default function Dashboard() {
     .slice(0, 10);
   const root = `/projects/${projectId}`;
   const summary = useQuery({
-    queryKey: ['dashboard', projectId, phase],
+    queryKey: ['dashboard', projectId],
     enabled: !!projectId && can('reports.read'),
-    queryFn: ({ signal }) => api<Row>(root + '/dashboard' + queryString({ phase }), { signal }),
+    queryFn: ({ signal }) => api<Row>(root + '/dashboard', { signal }),
   });
   const expenseTotals = useQuery({
     queryKey: ['expenses', projectId, 'dashboard-today'],
@@ -114,18 +112,18 @@ export default function Dashboard() {
     },
   });
   const collections = useQuery({
-    queryKey: ['dashboard-collections', projectId, from, to, phase],
+    queryKey: ['dashboard-collections', projectId, from, to],
     enabled: !!projectId && can('reports.read'),
     queryFn: ({ signal }) =>
-      api<Row>(root + '/reports' + queryString({ kind: 'collections', from, to, phase }), {
+      api<Row>(root + '/reports' + queryString({ kind: 'collections', from, to }), {
         signal,
       }),
   });
   const ageing = useQuery({
-    queryKey: ['dashboard-ageing', projectId, phase],
+    queryKey: ['dashboard-ageing', projectId],
     enabled: !!projectId && can('reports.read'),
     queryFn: ({ signal }) =>
-      api<Row>(root + '/reports' + queryString({ kind: 'ageing', phase }), { signal }),
+      api<Row>(root + '/reports' + queryString({ kind: 'ageing' }), { signal }),
   });
   const bookings = useQuery({
     queryKey: ['dashboard-bookings', projectId],
@@ -183,35 +181,25 @@ export default function Dashboard() {
   }));
   const cards = [
     {
-      label: 'Total inventory',
-      value: Number(s.totalInventory ?? 0).toLocaleString(),
-      note: t('{count} properties available', {
-        count: s.inventory ? String(row(s.inventory).AVAILABLE ?? 0) : '0',
-      }),
-      icon: Building2,
-      onClick: () => navigate('/inventory'),
-      tone: 'accent',
-    },
-    {
-      label: 'Net sales value',
-      value: <Money value={s.netSales} currency={currency} />,
+      label: 'Total Sales',
+      value: <Money value={s.netSales} currency={currency} showWords={false} />,
       note: t('{count} confirmed bookings', { count: s.confirmedBookings ?? 0 }),
       icon: ChartNoAxesCombined,
       onClick: () => setDrilldown('booked'),
       tone: 'violet',
     },
     {
-      label: 'Verified payments',
-      value: <Money value={s.verifiedCollections} currency={currency} />,
-      note: 'Cleared payments · all time',
+      label: 'Payments Received',
+      value: <Money value={s.verifiedCollections} currency={currency} showWords={false} />,
+      note: 'Verified payments received to date.',
       icon: Wallet,
       onClick: () => setDrilldown('collections'),
       tone: 'green',
     },
     {
-      label: 'Pending receivables',
-      value: <Money value={s.outstanding} currency={currency} />,
-      note: t('{amount} overdue', { amount: moneyWithWords(s.overdue, currency) }),
+      label: 'Outstanding Balance',
+      value: <Money value={s.outstanding} currency={currency} showWords={false} />,
+      note: 'Total amount still to be received',
       icon: CircleDollarSign,
       onClick: () => setDrilldown('receivables'),
       tone: 'amber',
@@ -220,7 +208,13 @@ export default function Dashboard() {
       ? [
           {
             label: 'Expenses today',
-            value: <Money value={expenseTotals.data.summary.today} currency={currency} />,
+            value: (
+              <Money
+                value={expenseTotals.data.summary.today}
+                currency={currency}
+                showWords={false}
+              />
+            ),
             note: t('View project expenses'),
             icon: Wallet,
             onClick: () => navigate('/expenses' + queryString({ from: to, to })),
@@ -232,13 +226,9 @@ export default function Dashboard() {
   return (
     <div className="dashboard-page">
       <div className="dashboard-heading">
-        <BrandLogo variant="symbol" className="dashboard-emblem" decorative />
         <PageHeading
-          eyebrow={t('{0} / MANAGEMENT OVERVIEW', { '0': projectName })}
           title={t('Project overview')}
-          description={t('Hello, {name}. Here is your project summary.', {
-            name: user.name.split(' ')[0],
-          })}
+          description={projectName}
           actions={
             <>
               <Button
@@ -251,6 +241,7 @@ export default function Dashboard() {
                     collections.refetch(),
                     ageing.refetch(),
                     bookings.refetch(),
+                    expenseTotals.refetch(),
                   ])
                 }
               >
@@ -267,28 +258,11 @@ export default function Dashboard() {
         />
       </div>
       <DashboardShortcuts />
-      <div className="dashboard-context">
-        <div>
-          <span className="live-dot" />
-          <span>{t('Property availability')}</span>
-          <span className="context-divider" />
-          <span>{date(new Date().toISOString())}</span>
-        </div>
-        <div className="input-icon phase-input">
-          <Building2 size={14} />
-          <input
-            value={phase}
-            onChange={(e) => setPhase(e.target.value)}
-            placeholder={t('All phases')}
-            aria-label={t('Filter dashboard by phase')}
-          />
-        </div>
-      </div>
       {summary.isError ? (
         <ErrorState error={summary.error} retry={() => void summary.refetch()} />
       ) : (
         <>
-          <div className="kpi-grid">
+          <div className="kpi-grid" data-count={cards.length}>
             {cards.map((card) => (
               <button
                 className="kpi-card"
@@ -320,37 +294,10 @@ export default function Dashboard() {
           <div className="secondary-kpi-bar">
             <button
               type="button"
-              className="secondary-kpi-chip"
-              onClick={() => navigate('/inventory?status=AVAILABLE')}
-            >
-              <span>{t('Available Units')}:</span>
-              <strong>{String(s.availableProperties ?? row(s.inventory).AVAILABLE ?? 0)}</strong>
-            </button>
-
-            <button
-              type="button"
-              className="secondary-kpi-chip"
-              onClick={() => setDrilldown('booked')}
-            >
-              <span>{t('Booked Units')}:</span>
-              <strong>{String(s.bookedProperties ?? row(s.inventory).BOOKED ?? 0)}</strong>
-            </button>
-
-            <button
-              type="button"
-              className="secondary-kpi-chip"
-              onClick={() => navigate('/inventory?status=SOLD')}
-            >
-              <span>{t('Sold properties')}:</span>
-              <strong>{String(s.soldProperties ?? row(s.inventory).SOLD ?? 0)}</strong>
-            </button>
-
-            <button
-              type="button"
               className="secondary-kpi-chip secondary-kpi-chip--amount chip-alert"
               onClick={() => setDrilldown('receivables')}
             >
-              <span>{t('Overdue Installments')}:</span>
+              <span>{t('Overdue Installments')}</span>
               <strong className="secondary-kpi-detail">
                 <span className="secondary-kpi-count">{String(s.overdueInstallments ?? 0)}</span>
                 <Money value={s.overdue} currency={currency} showWords={false} />
@@ -362,7 +309,7 @@ export default function Dashboard() {
               className="secondary-kpi-chip secondary-kpi-chip--amount"
               onClick={() => navigate('/installments')}
             >
-              <span>{t('Upcoming Obligations')}:</span>
+              <span>{t('Upcoming Installments')}</span>
               <strong className="secondary-kpi-detail">
                 <span className="secondary-kpi-count">{String(s.upcomingInstallments ?? 0)}</span>
                 <Money value={s.upcomingAmount} currency={currency} showWords={false} />
@@ -374,7 +321,7 @@ export default function Dashboard() {
               className="secondary-kpi-chip chip-alert"
               onClick={() => setDrilldown('defaulters')}
             >
-              <span>{t('Customers with overdue payments')}:</span>
+              <span>{t('Customers with overdue payments')}</span>
               <strong>{String(s.defaulterCount ?? 0)}</strong>
             </button>
           </div>
@@ -384,8 +331,8 @@ export default function Dashboard() {
         <section className="panel chart-panel">
           <div className="panel-heading">
             <div>
-              <h2>{t('Payments received')}</h2>
-              <p>{t('Verified funds received during the selected period')}</p>
+              <h2>{t('Payments Received')}</h2>
+              <p>{t('Verified payments received during this period')}</p>
             </div>
             <Select
               aria-label={t('Payment chart period')}
@@ -408,13 +355,19 @@ export default function Dashboard() {
             </strong>
             <span>
               <span className="legend-dot" style={{ background: 'var(--primary)' }} />
-              {t('Cleared payments')}
+              {t('Payments Received')}
             </span>
           </div>
           {collections.isError ? (
             <ErrorState error={collections.error} />
           ) : collections.isLoading ? (
             <Skeleton rows={3} />
+          ) : payments.length === 0 ? (
+            <EmptyState
+              compact
+              title={t('No payments received')}
+              description={t('Choose another period to view verified payments.')}
+            />
           ) : (
             <Suspense fallback={<Skeleton rows={3} />}>
               <CollectionChart data={trend} currency={currency} />
@@ -434,8 +387,8 @@ export default function Dashboard() {
         <section className="panel inventory-panel">
           <div className="panel-heading">
             <div>
-              <h2>{t('Inventory mix')}</h2>
-              <p>{t('Every unit, accounted for')}</p>
+              <h2>{t('Property status')}</h2>
+              <p>{t('Property availability')}</p>
             </div>
             <Button
               variant="ghost"
@@ -456,7 +409,7 @@ export default function Dashboard() {
             )}
             <div className="donut-center">
               <strong>{String(s.totalInventory ?? 0)}</strong>
-              <span>{t('Total units')}</span>
+              <span>{t('Total properties')}</span>
             </div>
           </div>
           <div className="inventory-legend">
@@ -469,13 +422,21 @@ export default function Dashboard() {
                   { name: 'Sold', value: 0 },
                 ]
             ).map((v, i) => (
-              <div key={v.name}>
+              <button
+                type="button"
+                key={v.name}
+                onClick={() =>
+                  navigate(
+                    '/inventory' + queryString({ status: v.name.toUpperCase().replace(/ /g, '_') }),
+                  )
+                }
+              >
                 <span>
                   <i style={{ background: colors[i % colors.length] }} />
                   {t(v.name)}
                 </span>
                 <strong>{v.value}</strong>
-              </div>
+              </button>
             ))}
           </div>
         </section>
@@ -488,8 +449,8 @@ export default function Dashboard() {
         <section className="panel ageing-panel">
           <div className="panel-heading">
             <div>
-              <h2>{t('Receivables by due date')}</h2>
-              <p>{t('Overdue balances by project-local due date')}</p>
+              <h2>{t('Overdue customer balances')}</h2>
+              <p>{t('Unpaid amounts grouped by how long they are overdue')}</p>
             </div>
             <Button
               variant="ghost"
@@ -519,7 +480,7 @@ export default function Dashboard() {
               onClick={() => navigate('/installments')}
               title={t('View installments')}
             >
-              <span>{t('Overdue installments')}</span>
+              <span>{t('Overdue Installments')}</span>
               <strong>{String(s.overdueInstallments ?? 0)}</strong>
             </button>
             <button
@@ -620,8 +581,8 @@ export default function Dashboard() {
               <CalendarDays size={19} />
             </span>
             <span>
-              <strong>{t('Upcoming installments')}</strong>
-              <small>{t('Current unpaid obligations')}</small>
+              <strong>{t('Upcoming Installments')}</strong>
+              <small>{t('Payments due soon')}</small>
             </span>
             <b>{String(s.upcomingInstallments ?? 0)}</b>
             <ArrowUpRight size={15} />
@@ -645,11 +606,11 @@ export default function Dashboard() {
           onOpenChange={(v) => !v && setDrilldown(null)}
           title={
             drilldown === 'booked'
-              ? t('Confirmed Bookings Breakdown')
+              ? t('Confirmed Sales')
               : drilldown === 'receivables'
-                ? t('Total Receivables')
+                ? t('Outstanding Balance')
                 : drilldown === 'collections'
-                  ? t('Verified Payments')
+                  ? t('Payments Received')
                   : t('Customers with Overdue Payments')
           }
           description={t('Real-time drilldown from project ledger records')}

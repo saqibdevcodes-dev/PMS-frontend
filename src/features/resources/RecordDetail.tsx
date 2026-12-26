@@ -500,7 +500,7 @@ export default function RecordDetail({
                       onClick={onClose}
                     >
                       <FileText size={15} />
-                      {t('Customer statement')}
+                      {t('Customer Ledger')}
                       <ArrowUpRight size={13} />
                     </Link>
                   )}

@@ -1,7 +1,6 @@
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
-  Bell,
   BookOpen,
   Building2,
   ChartNoAxesCombined,
@@ -78,7 +77,7 @@ const settings: NavigationPage = {
 const customers = resourcePage('customers', 'Customers / buyers');
 const customerLedger: NavigationPage = {
   to: '/customers/ledgers',
-  label: 'Customer ledger',
+  label: 'Customer Ledger',
   icon: FileSpreadsheet,
   permissions: ['customers.read', 'reports.read'],
   aliases: ['/members/ledgers'],
@@ -110,7 +109,7 @@ export const buyProperty: NavigationPage = {
   icon: Building2,
   permissions: ['reports.read', 'finance.read', 'finance.post'],
 };
-const pendingReceivables = report('outstanding', 'Pending receivables', ReceiptText);
+const pendingReceivables = report('outstanding', 'Outstanding Balance', ReceiptText);
 const pendingPayables = report('invoice-aging-purchase', 'Pending payables', HandCoins, true);
 const recovery = resourcePage('recovery', 'Payment recovery');
 const collections = resourcePage('collections');
@@ -248,7 +247,6 @@ const contextual: { page: NavigationPage; parent: string }[] = [
   { page: { to: '/my-work', label: 'My work', icon: ListTodo }, parent: dashboardPage.to },
 ];
 const personalPages = [
-  { to: '/notifications', label: 'Notifications', icon: Bell },
   { to: '/profile', label: 'My profile', icon: CircleUserRound },
 ];
 
