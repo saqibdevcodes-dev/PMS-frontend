@@ -1,5 +1,11 @@
 import { ownershipLabels, ownershipHelp } from './ownership';
 export const fieldLabels: Record<string, string> = {
+  dealerId: 'Dealer / agent',
+  commissionPercent: 'Default commission rate (%)',
+  totalCommission: 'Total commission',
+  commissionPaid: 'Commission paid',
+  commissionPending: 'Commission remaining',
+  commissionNeedsReview: 'Commissions needing review',
   cnic: 'CNIC',
   sharePercent: 'Share (%)',
   ntn: 'NTN',
@@ -249,6 +255,7 @@ export const featureOptions = [
   'Gym',
 ];
 export function imagePurpose(path: string) {
+  if (/\/dealers(?:\/|$)/.test(path)) return 'DEALER';
   if (/\/customers(?:\/|$)/.test(path)) return 'CUSTOMER';
   if (path === '/users') return 'USER';
   if (/\/units(?:\/|$)/.test(path)) return 'UNIT';

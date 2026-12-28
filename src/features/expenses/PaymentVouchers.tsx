@@ -69,7 +69,9 @@ export function VoucherForm({
   });
   const available = [
     ...new Map([seed, ...(candidates.data ?? [])].map((item) => [item.id, item])).values(),
-  ].filter((item) => exactMoney(item.outstanding).gt(0));
+  ].filter(
+    (item) => exactMoney(item.outstanding).gt(0) && !row(item.dealerCommission).requiresReview,
+  );
   const selected = available.filter((item) => item.id && item.id in amounts);
   const total = selected.reduce(
     (value, item) => value.plus(exactMoney(amounts[item.id!])),

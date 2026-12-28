@@ -67,6 +67,9 @@
   gap: 12pt;
   margin-top: 12pt;
 }
+.allotment-reference label > b {
+  white-space: nowrap;
+}
 .allotment-paper label {
   font: inherit;
   color: inherit;

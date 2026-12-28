@@ -128,7 +128,9 @@ export function purchaseIdentity(record: Record<string, unknown>) {
       : {};
   const property = String(record.title ?? unit.number ?? '').trim();
   const seller = String(vendor.name ?? record.sellerName ?? '').trim();
-  const title = [property, seller ? `${t('Seller (purchase)')}: ${seller}` : ''].filter(Boolean).join(' — ');
+  const title = [property, seller ? `${t('Seller (purchase)')}: ${seller}` : '']
+    .filter(Boolean)
+    .join(' — ');
   return { title: title || reference, reference };
 }
 export const labelOf = (record: Record<string, unknown>) =>
@@ -146,4 +148,4 @@ export const labelOf = (record: Record<string, unknown>) =>
       t('Record'),
   );
 export const moneyFields =
-  /^(price|basePrice|sellingPrice|buyPrice|salePrice|listedPrice|listPrice|askingPrice|taxes|legalFees|brokerage|brokerageFee|sellingExpensesTotal|sellingCosts|otherCosts|charges|amount|expectedAmount|expectedTotal|total|totalCost|totalDealCost|totalBuyPrice|totalExpenses|totalInvestedCost|totalSalesRevenue|totalRealizedProfit|totalNetProfit|discount|deduction|customDeduction|customRefundAmount|refundable|refundAmount|debit|credit|balance|openingBalance|closingBalance|paid|outstanding|overdue|collected|unallocated|advanceCredit|downPayment|netSales|verifiedCollections|commission|promiseAmount|netIncome|assets|liabilities|equity)$/i;
+  /^(price|basePrice|sellingPrice|buyPrice|salePrice|listedPrice|listPrice|askingPrice|taxes|legalFees|brokerage|brokerageFee|sellingExpensesTotal|sellingCosts|otherCosts|charges|amount|expectedAmount|expectedTotal|total|totalCost|totalDealCost|totalBuyPrice|totalExpenses|totalInvestedCost|totalSalesRevenue|totalRealizedProfit|totalNetProfit|discount|deduction|customDeduction|customRefundAmount|refundable|refundAmount|debit|credit|balance|openingBalance|closingBalance|paid|outstanding|overdue|collected|unallocated|advanceCredit|downPayment|netSales|verifiedCollections|commission|totalCommission|commissionPaid|commissionPending|promiseAmount|netIncome|assets|liabilities|equity)$/i;

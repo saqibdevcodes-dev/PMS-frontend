@@ -184,6 +184,9 @@ function AllotmentEditor({ projectId, initial }: { projectId: string; initial?: 
               <label>
                 <b>Date:</b> {field('date', 'Letter date', false, 30)}
               </label>
+              <label>
+                <b>Booking date:</b> {field('bookingDate', 'Booking date', false, 30)}
+              </label>
             </div>
             <div className="allotment-addressee">
               <b>To,</b>

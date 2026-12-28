@@ -1,7 +1,8 @@
 ﻿import { useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useEffect } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Download, Plus, Settings2 } from 'lucide-react';
+import { Download, Plus, Settings2, ReceiptText, Paperclip, WalletCards } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, queryString } from '../../lib/api';
 import { allPages } from '../../lib/pages';
@@ -40,6 +41,7 @@ import {
   useExpenseSettings,
 } from './expense-options';
 import './property-expenses.css';
+import './expense-details.css';
 
 const cards = [
   ['total', 'Total expenses'],
@@ -100,6 +102,8 @@ function invalidateExpenseViews() {
     'report',
     'dashboard',
     'customer-statement',
+    'booking-commission',
+    'detail',
     'supplier-statement',
     'portfolio',
   ])
@@ -123,8 +127,8 @@ export default function PropertyExpensesPage() {
     category: '',
     method: '',
     paymentStatus: '',
-    payeeType: '',
-    payeeKey: '',
+    payeeType: params.get('payeeType') ?? '',
+    payeeKey: params.get('payeeKey') ?? '',
     search: '',
   });
   const [source, setSource] = useState('');
@@ -137,6 +141,32 @@ export default function PropertyExpensesPage() {
   const [format, setFormat] = useState<'xlsx' | 'pdf'>('xlsx');
   const [exporting, setExporting] = useState(false);
   const readable = can('finance.read') && !!projectId;
+  const linkedId = params.get('expenseId');
+  const linkedExpense = useQuery({
+    queryKey: ['linked-expense', projectId, linkedId],
+    enabled: readable && Boolean(linkedId),
+    queryFn: () => api<Row>(`/projects/${projectId}/expenses/${linkedId}`),
+  });
+  useEffect(() => {
+    if (!linkedId || !linkedExpense.data) return;
+    const item = linkedExpense.data;
+    const pay = params.get('pay') === '1' && can('finance.post');
+    setSheet(
+      pay
+        ? {
+            kind: 'payment',
+            seed: {
+              ...item,
+              outstanding: exactMoney(item.amount).minus(exactMoney(item.paidAmount)).toFixed(2),
+            },
+          }
+        : { kind: 'details', id: linkedId, seed: item },
+    );
+    const next = new URLSearchParams(params);
+    next.delete('expenseId');
+    next.delete('pay');
+    setParams(next, { replace: true });
+  }, [linkedId, linkedExpense.data, params, setParams]);
   const projectsQuery = useQuery({
     queryKey: ['expense-projects'],
     enabled: can('finance.read') && can('projects.read'),
@@ -539,6 +569,7 @@ export default function PropertyExpensesPage() {
                 )}
                 {tab === 'expenses' &&
                   can('finance.post') &&
+                  !row(item.dealerCommission).requiresReview &&
                   exactMoney(item.outstanding).gt(0) && (
                     <Button
                       size="small"
@@ -702,23 +733,28 @@ function ExpenseDetails({
     record.status === 'POSTED'
       ? exactMoney(record.amount).minus(exactMoney(record.paidAmount)).toFixed(2)
       : '0.00';
+  const displayDate = (value: unknown) => {
+    const day = expenseDate(value, timezone);
+    return day
+      ? new Intl.DateTimeFormat('en-GB', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          timeZone: 'UTC',
+        }).format(new Date(day + 'T12:00:00Z'))
+      : '';
+  };
   const fields: [string, ReactNode][] = [
-    ['Date', expenseDate(record.incurredAt ?? record.date, timezone)],
+    ['Expense date', displayDate(record.incurredAt ?? record.date)],
     ['Property', textValue(row(record.unit).number)],
-    ['Status', <DisplayValue name="status" value={record.status} />],
-    ['Total amount', <Money value={record.amount} currency={currency} />],
   ];
   if (!historical)
     fields.push(
       ['Category', textValue(record.category)],
       ['Payee', textValue(record.paidTo ?? row(record.vendor).name)],
-      ['Paid amount', <Money value={record.paidAmount} currency={currency} />],
-      ['Remaining amount', <Money value={outstanding} currency={currency} />],
-      ['Description', textValue(record.description)],
-      ['Remarks', textValue(record.remarks)],
-      ['Original sale', textValue(row(record.booking).reference)],
+      ['Booking reference', textValue(row(record.booking).reference)],
       ['Supplier purchase', textValue(row(record.purchase).reference)],
-      ['Ownership transferred', expenseDate(record.completedAt, timezone)],
+      ['Ownership transferred', displayDate(record.completedAt)],
     );
   const attachments = [
     ...asRows(record.attachments).map((item) => row(item.document)),
@@ -733,17 +769,63 @@ function ExpenseDetails({
       onOpenChange={(open) => !open && onClose()}
       busy={mutation.isPending}
     >
-      <div className="modal-body expense-sheet">
-        <dl className="expense-detail">
-          {fields
-            .filter(([, value]) => value)
-            .map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
+      <div className="modal-body expense-sheet expense-detail-sheet">
+        <div className="expense-detail-status">
+          <DisplayValue name="status" value={record.status} />
+          {!historical && (
+            <span>
+              {paymentStatuses.find((item) => item.value === record.paymentStatus)?.label ??
+                textValue(record.paymentStatus)}
+            </span>
+          )}
+        </div>
+        <div className={'expense-financials' + (historical ? ' expense-financials-single' : '')}>
+          <div className="expense-balance-card">
+            <span>Total expense</span>
+            <Money value={record.amount} currency={currency} />
+          </div>
+          {!historical && (
+            <>
+              <div className="expense-balance-card">
+                <span>Paid amount</span>
+                <Money value={record.paidAmount} currency={currency} />
               </div>
-            ))}
-        </dl>
+              <div className="expense-balance-card expense-balance-remaining">
+                <span>Remaining amount</span>
+                <Money value={outstanding} currency={currency} />
+              </div>
+            </>
+          )}
+        </div>
+        <section className="expense-detail-section">
+          <h3>Expense information</h3>
+          <dl className="expense-detail expense-detail-facts">
+            {fields
+              .filter(([, value]) => value)
+              .map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+          </dl>
+          {!historical && (record.description || record.remarks) ? (
+            <dl className="expense-detail-notes">
+              {record.description ? (
+                <div>
+                  <dt>Description</dt>
+                  <dd>{textValue(record.description)}</dd>
+                </div>
+              ) : null}
+              {record.remarks ? (
+                <div>
+                  <dt>Remarks</dt>
+                  <dd>{textValue(record.remarks)}</dd>
+                </div>
+              ) : null}
+            </dl>
+          ) : null}
+        </section>
         {historical &&
           asRows(record.items).map((item, index) => (
             <div className="expense-history-line" key={item.id ?? index}>
@@ -751,46 +833,82 @@ function ExpenseDetails({
               <Money value={item.amount} currency={currency} />
             </div>
           ))}
-        {can('documents.read') &&
-          attachments.map((doc) => (
-            <Button
-              key={doc.id}
-              variant="secondary"
-              busy={download.isPending}
-              onClick={() => download.mutate(doc)}
-            >
-              Download {textValue(doc.name)}
-            </Button>
-          ))}
+        {can('documents.read') && attachments.length > 0 && (
+          <section className="expense-detail-section">
+            <h3>
+              <Paperclip size={16} />
+              Attachments <span className="expense-section-count">{attachments.length}</span>
+            </h3>
+            <div className="expense-detail-attachments">
+              {attachments.map((doc) => (
+                <Button
+                  key={doc.id}
+                  variant="secondary"
+                  busy={download.isPending}
+                  onClick={() => download.mutate(doc)}
+                >
+                  <Download size={14} />
+                  {textValue(doc.name)}
+                </Button>
+              ))}
+            </div>
+          </section>
+        )}
         {!historical && (
           <>
-            <h3>Payment history</h3>
-            {asRows(record.allocations).map((item) => {
-              const voucher = row(item.voucher);
-              return (
-                <div className="expense-allocation" key={textValue(voucher.id)}>
-                  <span>
-                    {textValue(voucher.reference)} · {expenseDate(voucher.paidAt, timezone)} ·{' '}
-                    {textValue(voucher.status)}
-                  </span>
-                  <Money value={item.amount} currency={currency} />
-                  <Button
-                    variant="secondary"
-                    size="small"
-                    onClick={() => onVoucher(textValue(voucher.id))}
-                  >
-                    View voucher
-                  </Button>
-                </div>
-              );
-            })}
-            {record.kind === 'LEGACY' && record.journalId ? (
-              <Button variant="secondary" onClick={() => onJournal(textValue(record.journalId))}>
-                Print original voucher
-              </Button>
-            ) : (
-              !asRows(record.allocations).length && <p>No payments recorded.</p>
-            )}
+            <section className="expense-detail-section">
+              <h3>
+                <WalletCards size={16} />
+                Payment history{' '}
+                <span className="expense-section-count">{asRows(record.allocations).length}</span>
+              </h3>
+              {asRows(record.allocations).map((item) => {
+                const voucher = row(item.voucher);
+                return (
+                  <div className="expense-payment-row" key={textValue(voucher.id)}>
+                    <div className="expense-payment-info">
+                      <strong>{textValue(voucher.reference)}</strong>
+                      <small>
+                        {displayDate(voucher.paidAt)}
+                        {voucher.method
+                          ? ' · ' + textValue(voucher.method).replaceAll('_', ' ').toLowerCase()
+                          : ''}
+                      </small>
+                      <DisplayValue name="status" value={voucher.status} />
+                    </div>
+                    <Money value={item.amount} currency={currency} showWords={false} />
+                    <Button
+                      variant="secondary"
+                      size="small"
+                      onClick={() => onVoucher(textValue(voucher.id))}
+                    >
+                      View voucher
+                    </Button>
+                  </div>
+                );
+              })}
+              {record.kind === 'LEGACY' && record.journalId ? (
+                <Button variant="secondary" onClick={() => onJournal(textValue(record.journalId))}>
+                  Print original voucher
+                </Button>
+              ) : (
+                !asRows(record.allocations).length && (
+                  <div className="expense-payments-empty">
+                    <span className="expense-empty-icon">
+                      <ReceiptText size={20} />
+                    </span>
+                    <div>
+                      <strong>No payments recorded</strong>
+                      <p>
+                        {exactMoney(outstanding).gt(0)
+                          ? 'Record a payment to create the first voucher.'
+                          : 'Payment vouchers will appear here.'}
+                      </p>
+                    </div>
+                  </div>
+                )
+              )}
+            </section>
             {action && (
               <ExpenseField
                 label={action === 'reverse' ? 'Reason for reversal' : 'Ownership transfer remarks'}
@@ -804,56 +922,66 @@ function ExpenseDetails({
             )}
             {mutation.error && <p role="alert">{errorMessage(mutation.error)}</p>}
             <SheetActions>
-              <div className="form-footer">
-                {record.status === 'DRAFT' && can('finance.post') && (
-                  <Button onClick={() => onEdit(record.id!)}>Edit draft</Button>
-                )}
-                {exactMoney(outstanding).gt(0) && can('finance.post') && (
-                  <Button onClick={() => onPay({ ...record, outstanding })}>
-                    Generate voucher
-                  </Button>
-                )}
-                {record.kind === 'BUYBACK' &&
-                  record.status === 'POSTED' &&
-                  !record.completedAt &&
-                  can('transfers.approve') && (
-                    <Button
-                      variant="secondary"
-                      busy={mutation.isPending}
-                      disabled={action === 'complete-buyback' && reason.trim().length < 3}
-                      onClick={() => {
-                        if (action === 'complete-buyback') mutation.mutate();
-                        else {
-                          setAction('complete-buyback');
-                          setReason('');
-                        }
-                      }}
-                    >
-                      {action === 'complete-buyback'
-                        ? 'Confirm ownership transfer'
-                        : 'Complete buyback'}
-                    </Button>
+              <div className="form-footer expense-detail-footer">
+                <Button variant="secondary" onClick={onClose} disabled={mutation.isPending}>
+                  Close
+                </Button>
+                <div className="expense-detail-footer-actions">
+                  {record.status === 'DRAFT' && can('finance.post') && (
+                    <Button onClick={() => onEdit(record.id!)}>Edit draft</Button>
                   )}
-                {record.status === 'POSTED' &&
-                  can('finance.reverse') &&
-                  (record.kind !== 'BUYBACK' ||
-                    !record.completedAt ||
-                    can('transfers.approve')) && (
-                    <Button
-                      variant="danger"
-                      busy={mutation.isPending}
-                      disabled={action === 'reverse' && reason.trim().length < 3}
-                      onClick={() => {
-                        if (action === 'reverse') mutation.mutate();
-                        else {
-                          setAction('reverse');
-                          setReason('');
-                        }
-                      }}
-                    >
-                      {action === 'reverse' ? 'Confirm reversal' : 'Reverse transaction'}
-                    </Button>
-                  )}
+                  {exactMoney(outstanding).gt(0) &&
+                    can('finance.post') &&
+                    !row(record.dealerCommission).requiresReview && (
+                      <Button onClick={() => onPay({ ...record, outstanding })}>
+                        <WalletCards size={15} />
+                        Record payment
+                      </Button>
+                    )}
+                  {record.kind === 'BUYBACK' &&
+                    record.status === 'POSTED' &&
+                    !record.completedAt &&
+                    can('transfers.approve') && (
+                      <Button
+                        variant="secondary"
+                        busy={mutation.isPending}
+                        disabled={action === 'complete-buyback' && reason.trim().length < 3}
+                        onClick={() => {
+                          if (action === 'complete-buyback') mutation.mutate();
+                          else {
+                            setAction('complete-buyback');
+                            setReason('');
+                          }
+                        }}
+                      >
+                        {action === 'complete-buyback'
+                          ? 'Confirm ownership transfer'
+                          : 'Complete buyback'}
+                      </Button>
+                    )}
+                  {record.status === 'POSTED' &&
+                    can('finance.reverse') &&
+                    !record.dealerCommission &&
+                    record.kind !== 'DEALER_COMMISSION' &&
+                    (record.kind !== 'BUYBACK' ||
+                      !record.completedAt ||
+                      can('transfers.approve')) && (
+                      <Button
+                        variant="danger"
+                        busy={mutation.isPending}
+                        disabled={action === 'reverse' && reason.trim().length < 3}
+                        onClick={() => {
+                          if (action === 'reverse') mutation.mutate();
+                          else {
+                            setAction('reverse');
+                            setReason('');
+                          }
+                        }}
+                      >
+                        {action === 'reverse' ? 'Confirm reversal' : 'Reverse transaction'}
+                      </Button>
+                    )}
+                </div>
               </div>
             </SheetActions>
           </>

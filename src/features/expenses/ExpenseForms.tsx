@@ -386,6 +386,7 @@ export function ExpenseForm({
               options={[
                 allOption('Choose a category'),
                 ...(setting.data?.categories ?? [])
+                  .filter(({ name }) => name !== 'Dealer Commission')
                   .filter(({ name }) => name !== 'Customer Refund' || can('refunds.approve'))
                   .map(({ name }) => ({ value: name, label: name })),
               ]}

@@ -1,6 +1,6 @@
 import { Money } from '../../components/Money';
 import { t, useLocale } from '../../lib/i18n';
-import { useState, lazy, Suspense } from 'react';
+import { useState, lazy, Suspense, Fragment } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import Decimal from 'decimal.js';
@@ -14,6 +14,7 @@ import {
   Clock3,
   ShieldCheck,
   ChartNoAxesCombined,
+  HandCoins,
 } from 'lucide-react';
 import { api, queryString } from '../../lib/api';
 import { usePreferences } from '../../stores/preferences';
@@ -29,6 +30,7 @@ import { InstallmentCalendar } from './InstallmentCalendar';
 import { PropertyDealProfitability } from './PropertyDealProfitability';
 import { workflowShortcuts } from '../../lib/navigation';
 import { ProjectLandUse } from '../../components/ProjectLandUse';
+import PayDealer from './PayDealer';
 import './dashboard.css';
 const CollectionChart = lazy(() =>
   import('./Charts').then((m) => ({ default: m.CollectionChart })),
@@ -36,19 +38,37 @@ const CollectionChart = lazy(() =>
 const InventoryChart = lazy(() => import('./Charts').then((m) => ({ default: m.InventoryChart })));
 const AgeingChart = lazy(() => import('./Charts').then((m) => ({ default: m.AgeingChart })));
 function DashboardShortcuts() {
+  const projectId = usePreferences((state) => state.projectId);
+  const [payDealer, setPayDealer] = useState(false);
   const actions = workflowShortcuts();
   if (!actions.length) return null;
   return (
-    <nav className="dashboard-shortcuts" aria-label={t('Quick actions')}>
-      {actions.map((action, index) => (
-        <Button key={action.to} variant={index === 0 ? 'primary' : 'secondary'} asChild>
-          <Link to={action.to}>
-            <action.icon size={16} aria-hidden />
-            {t(action.label)}
-          </Link>
-        </Button>
-      ))}
-    </nav>
+    <>
+      <nav className="dashboard-shortcuts" aria-label={t('Quick actions')}>
+        {actions.map((action, index) => (
+          <Fragment key={action.to}>
+            <Button variant={index === 0 ? 'primary' : 'secondary'} asChild>
+              <Link to={action.to}>
+                <action.icon size={16} aria-hidden />
+                {t(action.label)}
+              </Link>
+            </Button>
+            {action.label === 'Make payment' &&
+              projectId &&
+              can('finance.read') &&
+              can('finance.post') && (
+                <Button variant="secondary" onClick={() => setPayDealer(true)}>
+                  <HandCoins size={16} aria-hidden />
+                  {t('Pay Dealer')}
+                </Button>
+              )}
+          </Fragment>
+        ))}
+      </nav>
+      {payDealer && projectId && (
+        <PayDealer key={projectId} projectId={projectId} onClose={() => setPayDealer(false)} />
+      )}
+    </>
   );
 }
 

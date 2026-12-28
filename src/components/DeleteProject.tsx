@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { t } from '../lib/i18n';
@@ -57,6 +57,7 @@ export function DeleteProjectDialog({
     mutationFn: () =>
       api(`/projects/${projectId}`, {
         method: 'DELETE',
+        timeoutMs: 150000,
         body: {
           password,
           confirmDeleteProperties: true,
@@ -82,12 +83,14 @@ export function DeleteProjectDialog({
       open
       title="Delete project"
       className="project-delete-modal"
-      description="This action permanently removes the project and all properties within it."
+      description="Permanently delete this project and all its records."
+      busy={deletion.isPending}
       beforeClose={() => !deletion.isPending}
       onOpenChange={(value) => !value && onClose()}
     >
       <form
         className="modal-body project-delete-form"
+        aria-busy={deletion.isPending}
         onSubmit={(event) => {
           event.preventDefault();
           if (
@@ -116,7 +119,7 @@ export function DeleteProjectDialog({
                 </p>
                 <p>
                   {t(
-                    'Associated customers, documents, draft bookings and project settings will also be removed.',
+                    'All project customers, confirmed bookings, payments, expenses, letters, uploaded files and settings will also be permanently removed.',
                   )}
                 </p>
                 <strong className="project-delete-warning">
@@ -130,7 +133,7 @@ export function DeleteProjectDialog({
           <ShieldCheck size={16} aria-hidden="true" />
           <span>
             {t(
-              'Projects with financial or confirmed ownership history cannot be permanently deleted.',
+              'Your administrator password authorizes permanent deletion, including financial records.',
             )}
           </span>
         </p>
@@ -145,7 +148,9 @@ export function DeleteProjectDialog({
             disabled={deletion.isPending || !project.data || project.isFetching || project.isError}
             onChange={(event) => setConfirmed(event.target.checked)}
           />
-          <span>{t('I understand that all properties in this project will be deleted.')}</span>
+          <span>
+            {t('I understand that this project and all its records will be permanently deleted.')}
+          </span>
         </label>
         <div className="form-field">
           <label htmlFor="delete-project-password">{t('Your administrator password')}</label>
@@ -159,6 +164,12 @@ export function DeleteProjectDialog({
             onChange={(event) => setPassword(event.target.value)}
           />
         </div>
+        {deletion.isPending && (
+          <div className="project-delete-progress" role="status" aria-live="polite">
+            <LoaderCircle size={18} className="spin" aria-hidden="true" />
+            <span>{t('Deleting project and its records. Please wait…')}</span>
+          </div>
+        )}
         <div className="form-footer">
           <Button type="button" variant="secondary" disabled={deletion.isPending} onClick={onClose}>
             {t('Cancel')}
@@ -171,7 +182,7 @@ export function DeleteProjectDialog({
               !confirmed || !password || !project.data || project.isFetching || project.isError
             }
           >
-            {t('Delete project and all properties')}
+            {t(deletion.isPending ? 'Deleting project…' : 'Delete project and all records')}
           </Button>
         </div>
       </form>

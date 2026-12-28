@@ -1504,7 +1504,7 @@ for (const width of [1280, 390]) {
       confirm: true,
     });
     expect(body).not.toHaveProperty('reservationId');
-    expect(requests.some((url) => /reservations|approvals|dealers/.test(url))).toBe(false);
+    expect(requests.some((url) => /reservations|approvals/.test(url))).toBe(false);
     await expect(page.locator('.booking-complete')).not.toContainText(id(32));
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),

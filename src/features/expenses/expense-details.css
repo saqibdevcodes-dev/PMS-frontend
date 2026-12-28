@@ -1,0 +1,208 @@
+.expense-detail-sheet {
+  gap: 20px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.expense-detail-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.expense-financials {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.expense-financials-single {
+  grid-template-columns: 1fr;
+}
+.expense-balance-card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  min-width: 0;
+  background: var(--panel);
+}
+.expense-balance-card > span:first-child {
+  font-size: 12px;
+  color: var(--muted);
+}
+.expense-balance-card .amount-number {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.expense-balance-card .amount-words {
+  font-size: 11px;
+  line-height: 1.5;
+}
+.expense-balance-remaining {
+  background: var(--primary-subtle);
+}
+.expense-detail-section {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  min-width: 0;
+}
+.expense-detail-section > h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.expense-detail-section > h3 > svg {
+  color: var(--muted);
+}
+.expense-detail-section > .btn {
+  margin: 16px;
+  max-width: calc(100% - 32px);
+}
+.expense-detail-sheet .expense-detail-facts {
+  padding: 16px;
+  gap: 18px 24px;
+}
+.expense-detail-sheet dt {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.expense-detail-sheet dd {
+  margin: 5px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.expense-detail-notes {
+  display: grid;
+  gap: 14px;
+  border-top: 1px solid var(--border);
+  padding: 16px;
+  margin: 0;
+}
+.expense-detail-notes dd {
+  font-weight: 400;
+  white-space: pre-wrap;
+}
+.expense-section-count {
+  border-radius: 12px;
+  background: var(--primary-subtle);
+  color: var(--muted);
+  min-width: 22px;
+  padding: 1px 6px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 500;
+}
+.expense-payments-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 16px;
+}
+.expense-empty-icon {
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.expense-payments-empty strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+.expense-payments-empty p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.expense-payment-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.expense-payment-row + .expense-payment-row {
+  border-top: 1px solid var(--border);
+}
+.expense-payment-info {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-width: 120px;
+}
+.expense-payment-info strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.expense-payment-info small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.expense-payment-info .badge {
+  justify-self: start;
+}
+.expense-detail-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 16px;
+}
+.expense-detail-attachments > .btn {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.expense-detail-footer {
+  justify-content: space-between;
+  width: 100%;
+}
+.expense-detail-footer-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 520px) {
+  .expense-financials {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .expense-balance-card {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px;
+  }
+  .expense-balance-card .amount-display {
+    text-align: right;
+  }
+  .expense-balance-card .amount-number {
+    font-size: 16px;
+  }
+  .expense-detail-sheet .expense-detail-facts {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .expense-detail-footer {
+    align-items: center;
+  }
+}

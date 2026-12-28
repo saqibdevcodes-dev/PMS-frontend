@@ -115,6 +115,24 @@
   gap: 12px;
 }
 
+.project-delete-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--subtle);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.project-delete-progress svg {
+  flex: none;
+  animation: spin 1s linear infinite;
+}
+
 .project-delete-form .form-footer .btn {
   min-height: 38px;
 }

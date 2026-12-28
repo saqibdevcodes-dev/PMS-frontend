@@ -56,6 +56,7 @@ export function useExpenseOptions(projectId: string, resource: string, enabled: 
 }
 
 export const specialCategoryKinds = new Map([
+  ['Dealer Commission', 'DEALER_COMMISSION'],
   ['Property Buyback', 'BUYBACK'],
   ['Customer Refund', 'CUSTOMER_REFUND'],
   ['Supplier Payment', 'SUPPLIER_PAYMENT'],
@@ -64,11 +65,11 @@ export const payeeTypes = [
   { value: 'CUSTOMER', label: 'Customer' },
   { value: 'SUPPLIER', label: 'Supplier' },
   { value: 'EMPLOYEE', label: 'Employee' },
-  { value: 'AGENT', label: 'Agent' },
+  { value: 'AGENT', label: 'Dealer / agent' },
   { value: 'OTHER', label: 'Other' },
 ];
 export const paymentStatuses = [
-  { value: 'PENDING', label: 'Pending' },
+  { value: 'PENDING', label: 'Unpaid' },
   { value: 'PARTIAL', label: 'Partially paid' },
   { value: 'PAID', label: 'Paid' },
   { value: 'DRAFT', label: 'Draft' },

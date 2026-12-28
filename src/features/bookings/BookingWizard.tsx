@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import Decimal from 'decimal.js';
-import { CheckCircle2, Building2, UserRound, ArrowRight, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Building2, UserRound, ArrowRight, ShieldCheck, Plus } from 'lucide-react';
 import { RecordImage } from '../../components/ImageUpload';
 import { api } from '../../lib/api';
 import { queryClient } from '../../lib/query';
@@ -20,6 +20,7 @@ import { operation, projectRoot } from '../../lib/contract';
 import { ProjectRequired, Unauthorized } from '../resources/ResourcePage';
 import { useUnsavedChanges } from '../../hooks/use-unsaved';
 import { PaymentFields, initialTerms, previewPlan, type Terms } from './PaymentFields';
+import './booking-commission.css';
 
 export default function BookingWizard() {
   useLocale();
@@ -38,7 +39,11 @@ export default function BookingWizard() {
   const [sellingPrice, setSellingPrice] = useState('');
   const [applyDiscount, setApplyDiscount] = useState(false);
   const [discount, setDiscount] = useState('');
-  const [brokerName, setBrokerName] = useState('');
+  const [dealer, setDealer] = useState<Row>({});
+  const brokerName = String(dealer.name ?? '');
+  const [commissionMode, setCommissionMode] = useState('AMOUNT');
+  const [commissionRate, setCommissionRate] = useState('');
+  const [showDealer, setShowDealer] = useState(false);
   const [brokerageFee, setBrokerageFee] = useState('');
   const [terms, setTerms] = useState<Terms>(initialTerms);
   const [created, setCreated] = useState<Row>();
@@ -56,7 +61,9 @@ export default function BookingWizard() {
     setSellingPrice('');
     setDiscount('');
     setApplyDiscount(false);
-    setBrokerName('');
+    setDealer({});
+    setCommissionMode('AMOUNT');
+    setCommissionRate('');
     setBrokerageFee('');
     setTerms(initialTerms());
     setCreated(undefined);
@@ -71,7 +78,14 @@ export default function BookingWizard() {
   useUnsavedChanges(Boolean((customer.id || unit.id) && !created));
   const price = new Decimal(sellingPrice || 0);
   const effectiveDiscount = new Decimal(applyDiscount ? discount || 0 : 0);
-  const brokerFee = new Decimal(brokerageFee || 0);
+  const brokerFee =
+    commissionMode === 'PERCENT' && dealer.id
+      ? price
+          .minus(effectiveDiscount)
+          .mul(commissionRate || 0)
+          .div(100)
+          .toDecimalPlaces(2)
+      : new Decimal(dealer.id ? brokerageFee || 0 : 0);
   const total = price.plus(String(unit.charges ?? 0)).minus(effectiveDiscount);
   const minimum = total
     .mul(String(project.data?.downPaymentPercent ?? 20))
@@ -86,7 +100,7 @@ export default function BookingWizard() {
           unitId: unit.id,
           sellingPrice: price.toFixed(2),
           discount: effectiveDiscount.toFixed(2),
-          brokerName: brokerName.trim() || undefined,
+          dealerId: dealer.id || undefined,
           brokerageFee: brokerFee.toFixed(2),
           confirm: can('bookings.approve'),
           paymentType: terms.paymentType,
@@ -112,8 +126,17 @@ export default function BookingWizard() {
       return setError(
         new Error('Enter a positive price and a discount that does not exceed the selling price.'),
       );
-    if (step === 1 && brokerFee.gt(0) && !brokerName.trim())
-      return setError(new Error('Enter the property dealer’s name when you add a commission.'));
+    if (
+      step === 1 &&
+      (brokerFee.lt(0) ||
+        (commissionMode === 'PERCENT' && dealer.id && new Decimal(commissionRate || 0).gt(100)) ||
+        (brokerFee.gt(0) && !dealer.id))
+    )
+      return setError(
+        new Error(
+          'Select a dealer and enter a valid commission. Percentage must be between 0 and 100.',
+        ),
+      );
     if (step === 2 && terms.paymentType === 'INSTALLMENTS') {
       const down = new Decimal(terms.downPayment || 0);
       const rows = previewPlan(total, terms);
@@ -315,7 +338,7 @@ export default function BookingWizard() {
                     </strong>
                   </div>
                   {can('discounts.approve') && (
-                    <label className="check-field form-full">
+                    <label className="booking-discount-toggle form-full">
                       <input
                         type="checkbox"
                         checked={applyDiscount}
@@ -324,7 +347,7 @@ export default function BookingWizard() {
                           if (!e.target.checked) setDiscount('');
                         }}
                       />
-                      Apply Discount
+                      <span>{t('Apply Discount')}</span>
                     </label>
                   )}
                   {applyDiscount && (
@@ -339,24 +362,94 @@ export default function BookingWizard() {
                       />
                     </label>
                   )}
+                  <div className="form-field">
+                    <label htmlFor="booking-dealer">{t('Property dealer (optional)')}</label>
+                    <div className="booking-dealer-picker">
+                      <RelationSelect
+                        id="booking-dealer"
+                        name="dealerId"
+                        value={String(dealer.id ?? '')}
+                        record={dealer}
+                        onChange={(id) => {
+                          if (!id) {
+                            setDealer({});
+                            setBrokerageFee('');
+                          } else setDealer({ id });
+                        }}
+                        onRecord={(record) => {
+                          setDealer(record);
+                          setCommissionRate(String(record.commissionPercent ?? '0'));
+                          setCommissionMode(
+                            Number(record.commissionPercent) > 0 ? 'PERCENT' : 'AMOUNT',
+                          );
+                        }}
+                      />
+                      {can('dealers.manage') && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => setShowDealer(true)}
+                        >
+                          <Plus size={15} aria-hidden="true" />
+                          Add dealer
+                        </Button>
+                      )}
+                    </div>
+                    <div className="booking-dealer-actions">
+                      {dealer.id && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="small"
+                          onClick={() => {
+                            setDealer({});
+                            setBrokerageFee('');
+                          }}
+                        >
+                          Remove dealer
+                        </Button>
+                      )}
+                    </div>
+                  </div>
                   <label className="form-field">
-                    {t('Property dealer (optional)')}
-                    <input
-                      type="text"
-                      maxLength={200}
-                      value={brokerName}
-                      onChange={(event) => setBrokerName(event.target.value)}
-                      placeholder={t('Name of the dealer who found the buyer')}
-                    />
+                    Commission calculation
+                    <select
+                      value={commissionMode}
+                      disabled={!dealer.id}
+                      onChange={(e) => setCommissionMode(e.target.value)}
+                    >
+                      <option value="AMOUNT">Fixed amount (PKR)</option>
+                      <option value="PERCENT">Percentage of sale price</option>
+                    </select>
                   </label>
                   <label className="form-field">
-                    {t('Dealer commission')}
-                    <MoneyInput
-                      min="0"
-                      step="0.01"
-                      value={brokerageFee}
-                      onValueChange={setBrokerageFee}
-                    />
+                    {commissionMode === 'PERCENT' ? 'Commission rate (%)' : t('Dealer commission')}
+                    {commissionMode === 'PERCENT' ? (
+                      <input
+                        type="number"
+                        aria-label="Commission rate (%)"
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        disabled={!dealer.id}
+                        value={commissionRate}
+                        onChange={(e) => setCommissionRate(e.target.value)}
+                      />
+                    ) : (
+                      <MoneyInput
+                        min="0"
+                        step="0.01"
+                        disabled={!dealer.id}
+                        value={brokerageFee}
+                        onValueChange={setBrokerageFee}
+                      />
+                    )}
+                    {commissionMode === 'PERCENT' && (
+                      <small>
+                        <Money value={brokerFee} showWords={false} /> on the property price after
+                        discount, excluding charges.
+                      </small>
+                    )}
                   </label>
                   <small className="form-full">
                     {t(
@@ -517,6 +610,20 @@ export default function BookingWizard() {
           </aside>
         </div>
       </section>
+      {showDealer && (
+        <OperationDialog
+          operation={operation('post', projectRoot + '/dealers')}
+          title="Add dealer"
+          onClose={() => setShowDealer(false)}
+          onSuccess={(value) => {
+            const record = row(value);
+            setDealer(record);
+            setCommissionRate(String(record.commissionPercent ?? '0'));
+            setCommissionMode(Number(record.commissionPercent) > 0 ? 'PERCENT' : 'AMOUNT');
+            setShowDealer(false);
+          }}
+        />
+      )}
       {showCustomer && (
         <OperationDialog
           operation={operation('post', projectRoot + '/customers')}

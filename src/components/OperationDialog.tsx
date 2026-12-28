@@ -66,7 +66,21 @@ export function OperationDialog({
   const submitting = useRef(false);
   const [customerLoginEnabled, setCustomerLoginEnabled] = useState(false);
   const customerCreate = operation.method === 'post' && operation.path.endsWith('/customers');
-  const bodySchema = operation.body ?? { type: 'object', properties: {} };
+  const capitalChange =
+    /\/capital-transactions\/\{id\}$/.test(operation.path) &&
+    ['patch', 'delete'].includes(operation.method);
+  const sourceSchema = operation.body ?? { type: 'object', properties: {} };
+  const bodySchema = capitalChange
+    ? {
+        ...sourceSchema,
+        properties: Object.fromEntries(
+          Object.entries(sourceSchema.properties ?? {}).filter(
+            ([field]) => field !== 'expectedJournalId',
+          ),
+        ),
+        required: sourceSchema.required?.filter((field) => field !== 'expectedJournalId'),
+      }
+    : sourceSchema;
   const purchasePosting = operation.path.endsWith('/property-purchases/{id}/post');
   const confirmationOnly =
     purchasePosting ||
@@ -115,7 +129,9 @@ export function OperationDialog({
         }).filter(([, value]) => value != null && value !== ''),
       )
     : (review ?? {});
-  const inventoryRate = propertyForm ? ratePerMarla(review?.price, review?.size, review?.measurementUnit) : null;
+  const inventoryRate = propertyForm
+    ? ratePerMarla(review?.price, review?.size, review?.measurementUnit)
+    : null;
   useUnsavedChanges(Boolean(draft || review) && !done);
   const hasIdempotency = operation.parameters.some((p) => p.name === 'Idempotency-Key');
   const mutation = useMutation({
@@ -133,7 +149,9 @@ export function OperationDialog({
           method: operation.method.toUpperCase(),
           body: purchasePosting
             ? { expectedTotal: String(record?.total), expectedUpdatedAt: record?.updatedAt }
-            : body,
+            : capitalChange
+              ? { ...body, expectedJournalId: record?.journalId }
+              : body,
           idempotencyKey: hasIdempotency ? key : undefined,
         },
       ),
@@ -308,9 +326,13 @@ export function OperationDialog({
                   {t(
                     deleteStaff
                       ? 'This permanently deletes the unused account. For accounts with sign-ins or linked records, use Deactivate account.'
-                      : bookingConfirmation
-                        ? 'This confirms the booking. Payments can be recorded afterward.'
-                        : 'Check the details below, then save your changes.',
+                      : capitalChange
+                        ? operation.method === 'delete'
+                          ? 'This removes the partner transaction and undoes its effect on cash and partner balances. The accounting history is retained.'
+                          : 'This updates the existing transaction and adjusts cash and partner balances automatically. The original accounting entries are retained for reference.'
+                        : bookingConfirmation
+                          ? 'This confirms the booking. Payments can be recorded afterward.'
+                          : 'Check the details below, then save your changes.',
                   )}
                 </p>
               </div>
@@ -351,7 +373,9 @@ export function OperationDialog({
                           <dt>
                             {k === 'charges' && operation.path.includes('/transfers')
                               ? t('Transfer fee')
-                              : propertyForm && k === 'price' ? t('Total demand price') : humanize(k)}
+                              : propertyForm && k === 'price'
+                                ? t('Total demand price')
+                                : humanize(k)}
                           </dt>
                           <dd>
                             {/password|identity|cnic/i.test(k) ? (
@@ -364,14 +388,23 @@ export function OperationDialog({
                               t('{0} entries', { '0': v.length })
                             ) : typeof v === 'object' ? (
                               t('Configured')
+                            ) : k === 'category' && v === 'SELLER' ? (
+                              humanize(v)
                             ) : (
-                              k === 'category' && v === 'SELLER' ? humanize(v) : String(v)
+                              String(v)
                             )}
                           </dd>
                         </div>
                       ),
                     )}
-                  {inventoryRate && <div><dt>{t('Rate per marla')}</dt><dd><Money value={inventoryRate} showWords={false}/></dd></div>}
+                  {inventoryRate && (
+                    <div>
+                      <dt>{t('Rate per marla')}</dt>
+                      <dd>
+                        <Money value={inventoryRate} showWords={false} />
+                      </dd>
+                    </div>
+                  )}
                 </dl>
               </>
             )}
@@ -423,7 +456,13 @@ export function OperationDialog({
                 >
                   {uncertain
                     ? t('Retry the same request')
-                    : t(confirmationOnly ? title : propertyForm ? 'Save and submit' : 'Confirm & submit')}
+                    : t(
+                        confirmationOnly
+                          ? title
+                          : propertyForm
+                            ? 'Save and submit'
+                            : 'Confirm & submit',
+                      )}
                 </Button>
               </div>
             </SheetActions>

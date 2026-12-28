@@ -72,6 +72,7 @@ export function formatRelationOption(
 
 export const relationPaths: Record<string, string> = {
   customerId: 'customers',
+  dealerId: 'dealers',
   buyerId: 'customers',
   unitId: 'units',
   bookingId: 'bookings',
@@ -105,6 +106,7 @@ export function RelationSelect({
   disabled,
   statusFilter,
   roleFilter,
+  record: preferredRecord,
 }: {
   name: string;
   value: string;
@@ -115,6 +117,7 @@ export function RelationSelect({
   disabled?: boolean;
   statusFilter?: string;
   roleFilter?: 'SELLER' | 'SUPPLIER' | 'CONTRACTOR' | 'MULTI_ROLE';
+  record?: Row;
 }) {
   useLocale();
   const projectId = usePreferences((s) => s.projectId);
@@ -143,6 +146,7 @@ export function RelationSelect({
       api(
         resolvePath(path) +
           queryString({
+            ...(name === 'dealerId' ? { active: 'true' } : {}),
             ...(statusFilter && supportsQuery(path, 'status') ? { status: statusFilter } : {}),
             ...(roleFilter && supportsQuery(path, 'role') ? { role: roleFilter } : {}),
             ...(accountType && supportsQuery(path, 'type') ? { type: accountType } : {}),
@@ -169,7 +173,13 @@ export function RelationSelect({
   // Single record fallback when initial value is set but not in items
   const singleQuery = useQuery({
     queryKey: ['relation-single', projectId, source, value],
-    enabled: Boolean(permitted && value && !selectedRecord && !items.some((i) => i.id === value)),
+    enabled: Boolean(
+      permitted &&
+      value &&
+      preferredRecord?.id !== value &&
+      selectedRecord?.id !== value &&
+      !items.some((i) => i.id === value),
+    ),
     queryFn: ({ signal }) => {
       const singlePath = source?.startsWith('/')
         ? `${source}/${value}`
@@ -190,6 +200,7 @@ export function RelationSelect({
   }, [items, value]);
   const selected =
     items.find((item) => item.id === value) ??
+    (preferredRecord?.id === value ? preferredRecord : undefined) ??
     (selectedRecord?.id === value ? selectedRecord : undefined);
   const totalPages = (query.data as Page | undefined)?.pagination?.totalPages ?? 1;
   if (!permitted)

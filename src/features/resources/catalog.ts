@@ -254,6 +254,26 @@ export const resources: Resource[] = [
     columns: ['name', 'iban', 'accountId'],
   },
   {
+    slug: 'dealers',
+    label: 'Dealers / agents',
+    singular: 'dealer',
+    api: 'dealers',
+    icon: UserRoundCheck,
+    group: 'People',
+    permission: 'dealers.read',
+    description: 'Manage dealers, booking commissions and outstanding commission payments.',
+    columns: [
+      'name',
+      'phone',
+      'commissionPercent',
+      'totalCommission',
+      'commissionPaid',
+      'commissionPending',
+      'commissionNeedsReview',
+      'active',
+    ],
+  },
+  {
     slug: 'vendors',
     label: 'Seller (purchase)',
     singular: 'seller (purchase)',
@@ -330,7 +350,7 @@ export const resources: Resource[] = [
   {
     slug: 'capital-transactions',
     label: 'Capital transactions',
-    singular: 'capital voucher',
+    singular: 'partner transaction',
     api: 'capital-transactions',
     icon: Coins,
     group: 'Accounts & administration',
@@ -346,7 +366,8 @@ export const resources: Resource[] = [
     icon: Building2,
     group: 'Accounts & administration',
     permission: 'finance.read',
-    description: 'Record property purchases, review costs and post amounts owed to seller (purchase) contacts.',
+    description:
+      'Record property purchases, review costs and post amounts owed to seller (purchase) contacts.',
     columns: [
       'title',
       'unit',
@@ -425,7 +446,9 @@ const stateRules: Record<string, string[]> = {
   '/status': ['AVAILABLE', 'BLOCKED'],
 };
 export function allowedAction(op: Operation, record?: Row): boolean {
+  if (op.path.includes('/bookings/{id}/commission')) return false;
   if (!can(op.permission)) return false;
+  if (op.path.includes('/dealers/') && op.path.includes('/allocations')) return false;
   if (op.path === '/users' && op.method === 'post') return can('roles.manage');
   if (!record) return true;
   if (op.path.startsWith('/users/{id}/') && op.method === 'delete') return false;
@@ -443,8 +466,11 @@ export function allowedAction(op: Operation, record?: Row): boolean {
   if (op.path === '/roles/{id}' && record.name === 'Super Admin') return false;
   if (op.path.includes('/supplier-payments/'))
     return record.status === 'POSTED' && (op.method !== 'patch' || can('finance.post'));
-  if (op.path.includes('/capital-transactions/') && op.path.endsWith('/reverse'))
-    return record.status === 'POSTED';
+  if (op.path.includes('/capital-transactions/')) {
+    if (op.method === 'delete') return ['POSTED', 'REVERSED'].includes(String(record.status));
+    if (op.method === 'patch') return record.status === 'POSTED' && can('finance.post');
+    if (op.path.endsWith('/reverse')) return record.status === 'POSTED';
+  }
   if (op.path.includes('/property-purchases/')) {
     if (op.method === 'patch' || op.path.endsWith('/post')) return record.status === 'DRAFT';
     if (op.path.endsWith('/void')) return record.status !== 'VOIDED';

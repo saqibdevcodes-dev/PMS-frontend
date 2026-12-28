@@ -24,6 +24,7 @@ import CustomerAccess from '../portal/CustomerAccess';
 import { PortfolioLinks, PaymentStatus } from './Portfolio';
 import { VerificationSummary } from '../../components/OwnershipVerification';
 import { PropertyFileModal } from '../bookings/PropertyFileModal';
+import { BookingCommission, DealerCommissions } from '../bookings/BookingCommission';
 import { PropertyPurchaseWizard } from './PropertyPurchaseWizard';
 import { DeleteWithPasswordModal } from '../../components/DeleteWithPasswordModal';
 import { UnassignPropertyModal } from '../bookings/UnassignPropertyModal';
@@ -110,7 +111,11 @@ export default function RecordDetail({
       : [];
   const collections = Object.entries(detail).filter(
     ([key, value]) =>
-      key !== 'photoIds' && Array.isArray(value) && value.length && !hidden.has(key),
+      key !== 'photoIds' &&
+      !(resource.slug === 'dealers' && key === 'commissions') &&
+      Array.isArray(value) &&
+      value.length &&
+      !hidden.has(key),
   );
   const position = row(detail.position);
   return (
@@ -297,7 +302,9 @@ export default function RecordDetail({
                 aria-selected={tab === 'supplier-statement'}
                 onClick={() => setTab('supplier-statement')}
               >
-                {detail.category === 'SELLER' ? t('Seller (purchase) statement') : t('Supplier statement')}
+                {detail.category === 'SELLER'
+                  ? t('Seller (purchase) statement')
+                  : t('Supplier statement')}
               </button>
             )}
             {collections.map(([key]) => (
@@ -360,6 +367,10 @@ export default function RecordDetail({
                   </p>
                 </div>
               )}
+              {resource.slug === 'bookings' && (
+                <BookingCommission projectId={projectId!} bookingId={String(record.id)} />
+              )}
+              {resource.slug === 'dealers' && <DealerCommissions detail={detail} />}
               <dl className="detail-grid">
                 {Object.entries(detail)
                   .filter(
@@ -388,7 +399,11 @@ export default function RecordDetail({
                   )
                   .map(([k, v]) => (
                     <div key={k}>
-                      <dt>{k === 'vendor' && resource.slug === 'property-purchases' ? t('Seller (purchase)') : humanize(k)}</dt>
+                      <dt>
+                        {k === 'vendor' && resource.slug === 'property-purchases'
+                          ? t('Seller (purchase)')
+                          : humanize(k)}
+                      </dt>
                       <dd>
                         {resource.slug === 'installments' && k === 'label' ? (
                           installmentLabel(v)

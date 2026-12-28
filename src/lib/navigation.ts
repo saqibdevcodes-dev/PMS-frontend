@@ -176,6 +176,7 @@ export const navigationGroups: NavigationGroup[] = [
     icon: Users,
     pages: [
       customers,
+      resourcePage('dealers'),
       resourcePage('vendors'),
       resourcePage('suppliers'),
       resourcePage('partners', 'Partners'),
@@ -246,9 +247,7 @@ const contextual: { page: NavigationPage; parent: string }[] = [
   { page: resourcePage('document-templates'), parent: documents.to },
   { page: { to: '/my-work', label: 'My work', icon: ListTodo }, parent: dashboardPage.to },
 ];
-const personalPages = [
-  { to: '/profile', label: 'My profile', icon: CircleUserRound },
-];
+const personalPages = [{ to: '/profile', label: 'My profile', icon: CircleUserRound }];
 
 export function canVisit(page: NavigationPage) {
   return (page.permissions?.every(can) ?? true) && (page.anyPermission?.some(can) ?? true);

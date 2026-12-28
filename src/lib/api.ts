@@ -49,6 +49,7 @@ export type RequestOptions = {
   idempotencyKey?: string;
   anonymous?: boolean;
   responseType?: 'blob';
+  timeoutMs?: number;
 };
 export async function api<T = unknown>(
   path: string,
@@ -77,8 +78,8 @@ export async function api<T = unknown>(
             ? (options.body as FormData)
             : JSON.stringify(options.body),
       signal: options.signal
-        ? AbortSignal.any([options.signal, AbortSignal.timeout(30000)])
-        : AbortSignal.timeout(30000),
+        ? AbortSignal.any([options.signal, AbortSignal.timeout(options.timeoutMs ?? 30000)])
+        : AbortSignal.timeout(options.timeoutMs ?? 30000),
     });
   } catch (e) {
     if (options.signal?.aborted) throw e;
