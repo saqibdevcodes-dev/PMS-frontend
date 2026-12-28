@@ -11,6 +11,8 @@ permissions:
   contents: read
 
 jobs:
+  security:
+    uses: ./.github/workflows/security-guard.yml
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -41,7 +43,7 @@ jobs:
           retention-days: 14
 
   deploy:
-    needs: build
+    needs: [build, security]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -69,6 +71,12 @@ jobs:
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+      - name: Refuse a superseded main revision
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data } = await github.rest.repos.getBranch({ ...context.repo, branch: "main" });
+            if (data.commit.sha !== context.sha) core.setFailed("Release superseded on main");
       - name: Upload and activate release
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
